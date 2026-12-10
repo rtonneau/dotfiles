@@ -25,7 +25,8 @@ that name (`git init ~/dotfiles-private`). See
 [`homerepo/README.md`](homerepo/README.md) and
 [ADR 0008](docs/adr/0008-public-repo-with-private-overlay.md).
 
-> **Read "Before you install" first.** The scripts assume the repo lives at
+> **New here? Follow [`SETUP.md`](SETUP.md):** a step-by-step procedure plus a
+> guide that explains each step. The scripts assume the repo lives at
 > `~/dotfiles`, and a few files carry the author's identity and Windows paths.
 
 ---
@@ -63,7 +64,7 @@ copies, editing a config in your profile edits the file in this repo, and a
 | `.vscode/settings.json` | VS Code user `settings.json` | Windows: `%APPDATA%\Code\User`; Linux: `~/.config/Code/User`; macOS: `~/Library/Application Support/Code/User`. `bootstrap.sh` skips it when VS Code isn't installed |
 | `shell/.bashrc` | `~/.bashrc` | Windows (both installers): replaces the whole file. Linux, macOS: sourced from your existing `~/.bashrc` |
 | `git/.gitconfig` | `~/.gitconfig` | Holds the public identity of the author; includes `~/.gitconfig.windows` and `~/.gitconfig.local` when present |
-| `git/.gitconfig.windows` | `~/.gitconfig.windows` | Windows only: `sshCommand` and `safe.directory` entries |
+| `git/.gitconfig.windows` | `~/.gitconfig.windows` | Windows only: `sshCommand` (put `safe.directory` entries in `~/.gitconfig.local`) |
 | `git/.gitignore_global` | `~/.gitignore_global` | Global ignore patterns |
 | `ssh/config` | `~/.ssh/config` | Only key names, no key material; `bootstrap.sh` sets mode 600 |
 | `shell/Microsoft.PowerShell_profile.ps1` | `<Documents>\PowerShell\Microsoft.PowerShell_profile.ps1` | Windows only (`bootstrap.ps1`); `<Documents>` is your Documents folder |
@@ -281,9 +282,8 @@ Run the offline mocked tests (no Mistral or Crossref calls) with
    For developers), or run the installer from an admin shell. Without either,
    `bootstrap.ps1` stops before changing anything.
 3. **Make the configs yours.** If you're not the author, edit these first:
-   - `git/.gitconfig`: `user.name`, `user.email` (or override them in
-     `~/.gitconfig.local`).
-   - `git/.gitconfig.windows`: the `safe.directory` paths.
+   - `git/.gitconfig`: override `user.name` and `user.email` in
+     `~/.gitconfig.local` (see [`SETUP.md`](SETUP.md) for why not here).
    - `ssh/config`: the `IdentityFile` names.
    - `.vscode/settings.json`: `templates.Author`, and the Geant4/CMake/vcpkg
      block if you don't build Geant4 projects.

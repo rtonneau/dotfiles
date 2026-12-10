@@ -23,6 +23,7 @@ Every Manager module starts with a docstring that says what each subcommand does
 
 ## Runbooks
 
+- Set up dotfiles as a new user (procedure and guide): `SETUP.md`.
 - Set up HOMEREPO on a device: `homerepo/SETUP-DEVICE.md`.
 
 ## Managers

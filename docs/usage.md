@@ -1,0 +1,39 @@
+[← Back to the README](../README.md)
+
+# Daily use
+
+## Day-to-day use
+
+- **Change a setting:** edit it in VS Code or in your profile as usual. The
+  link writes straight into this repo; review with `git diff` and commit.
+- **Get updates on another machine:** `git -C ~/dotfiles pull`. The links pick
+  up the changes; restart VS Code and your shell.
+- **Add a new config file:** put it in the repo and add one line to the link
+  list in each installer. In `bootstrap.ps1` that's the `$Links` array; in
+  `bootstrap.sh`, the `link_one` calls. Run a dry run, then apply.
+- **Never commit secrets.** Because the configs are linked, tools that write
+  to your global config write into this repo. Examples: `git config --global`,
+  credential helpers, `gh auth setup-git`. Check `git diff` before every commit.
+
+## Projects by name
+
+Act on a local dev project from anywhere, by name:
+
+```powershell
+p dotfiles                       # cd to the project
+inp dotfiles gitx clean --dry-run   # run a command there, then come back (Windows also: in)
+gitx clean dotfiles               # gitx clean takes the project name directly
+homerepo find --refresh          # rescan after adding a repo
+```
+
+Project names tab-complete. `homerepo find` scans `${DEV_DIR}` for git repos (depth 4, not inside a repo), plus the `extra` folders and `aliases` of `scripts/shared/projects.json` (`ignore` globs skip folders). The scan is kept per machine in `scripts/shared/projects/<hostname>.json`, which is gitignored (local only). A name that matches two repos is an error: type `parent/name` or add an alias. `in` is PowerShell only, since it is a bash keyword.
+
+`gpq` is a shell alias for `gitx push` (stage all, commit, push the current branch): `gpq "fix: typo"`, or `gpq` for the default message.
+
+Aliases are short extra names, edited by hand in the `aliases` map of `scripts/shared/projects.json`. A value is either a project name (or `parent/name`), looked up in the scan so it works on every machine, or a path (`~/...`, `${DEV_DIR}/...`, absolute):
+
+```json
+"aliases": { "gps": "grill-plan-ship", "notes": "~/notes" }
+```
+
+`p gps` then goes to grill-plan-ship. An alias wins over a repo of the same name, never points at another alias, and fails with an error if its target is unknown or ambiguous. Aliases tab-complete like project names.

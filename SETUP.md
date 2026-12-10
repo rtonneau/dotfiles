@@ -7,8 +7,8 @@ This file has two parts:
 - **[Guide](#guide)**: why each step exists, the choices you have, and how to
   check the result. Read the matching section when a step is unclear.
 
-The full reference (every option, exit codes, backups, undo) stays in
-[`README.md`](README.md). If you are the author and setting up one more of your
+The full reference (every option, exit codes, backups, undo) is in
+[`docs/install.md`](docs/install.md); the [`README.md`](README.md) is the overview. If you are the author and setting up one more of your
 own machines, skip to [Another machine of the author](#another-machine-of-the-author).
 
 ---
@@ -138,7 +138,7 @@ Pick what you use; each is independent.
 - [ ] Claude Code status line: `ai claude hud`.
 - [ ] MCP servers: `ai mcp`, then `ai mcp install <name>`.
 - [ ] HOMEREPO (project router): follow [`homerepo/SETUP-DEVICE.md`](homerepo/SETUP-DEVICE.md).
-- [ ] Geant4 on Windows: `g4 doctor`, then `g4 build` (see the README).
+- [ ] Geant4 on Windows: `g4 doctor`, then `g4 build` (see [`docs/geant4.md`](docs/geant4.md)).
 - [ ] Simulation studies: `machine set --studies-root <path>`.
 
 ### 8. Run the tests (if you will change the repo)
@@ -309,7 +309,7 @@ with `machine set --dev-dir <path>`. It is stored in
 New environment variables reach **new** shells only, hence the restart.
 
 **Trying it safely first.** `-Home <dir>` / `--home <dir>` installs into a
-throwaway folder; see "Try it without touching your profile" in the README.
+throwaway folder; see [Try it without touching your profile](docs/install.md#try-it-without-touching-your-profile).
 
 ### 6. Check the install
 
@@ -320,7 +320,7 @@ throwaway folder; see "Try it without touching your profile" in the README.
 | `homerepo find --list` | runs | `bin` is not on `PATH`: restart the terminal |
 | `ai claude sync-settings --check` | no difference | run `ai claude sync-settings` |
 
-The README's Troubleshooting table covers the installer's error messages.
+[`docs/troubleshooting.md`](docs/troubleshooting.md) covers the installer's error messages.
 
 ### 7. Optional parts
 

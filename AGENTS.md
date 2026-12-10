@@ -6,7 +6,7 @@ Personal config and tooling for several machines (Windows, Linux, Raspberry Pi).
 
 | Capability | Entry points | Detail |
 | --- | --- | --- |
-| Install and undo the profile links | `bootstrap.sh`, `bootstrap.ps1` | `README.md` |
+| Install and undo the profile links | `bootstrap.sh`, `bootstrap.ps1` | `README.md`, `docs/install.md` |
 | Set up a new machine (prerequisites, clone, overlay, bootstrap) | `setup.sh` (Linux, macOS, Raspberry Pi), `setup.ps1` (Windows) | `SETUP.md`, header of each script; tests in `tests/setup.test.js` |
 | HOMEREPO: per-device router of all projects (stores live in the Private overlay `~/dotfiles-private` or `DOTFILES_PRIVATE`, not in this repo) | `homerepo setup`, `homerepo link`, `homerepo add` | `homerepo/README.md`, docstring of `scripts/managers/homerepo.py`, `docs/adr/0008-public-repo-with-private-overlay.md` |
 | Project navigation by name | `homerepo find`, `p` and `inp` in `shell/.bashrc` and the PowerShell profile | docstring of `scripts/managers/homerepo.py`; it reads the HOMEREPO table too |
@@ -14,9 +14,9 @@ Personal config and tooling for several machines (Windows, Linux, Raspberry Pi).
 | Plugins and MCP servers (Claude, Codex) | `ai plugins install`, `ai mcp`, `ai codex setup` (`bin/ai`, `scripts/managers/ai/`) | module docstrings of `scripts/managers/ai/plugins.py`, `mcp.py` and `codex.py`, `scripts/shared/plugins.json`, `scripts/shared/mcp-servers.json` |
 | MCP hub: one MCP entry point for the Hub-served servers | `mcp/mcp-hub/mcp-hub.py`, `ai mcp install mcp-hub` | `mcp/mcp-hub/README.md` |
 | Dev environment variables (`DEV_DIR`, `G4_ROOT`, `STUDIES_ROOT`) | `machine set` (Linux: `DEV_DIR` only), `claude/hooks/check-env.ps1`, `claude/hooks/check-env` | `claude/COMMON_CLAUDE.md` (Path variables), `docs/adr/0004-linux-dev-env-is-dev-dir-only.md` |
-| Geant4 on Windows | `g4 build`, `g4 doctor` (`bin/g4`, `scripts/managers/g4.py`) | module docstring of `scripts/managers/g4.py`, `geant4/`, `README.md` |
+| Geant4 on Windows | `g4 build`, `g4 doctor` (`bin/g4`, `scripts/managers/g4.py`) | module docstring of `scripts/managers/g4.py`, `geant4/`, `docs/geant4.md` |
 | Simulation studies with provenance stamps (`/g4-study`) | `claude/skills/g4-study/scripts/g4-study.ps1` | `claude/skills/g4-study/SKILL.md` |
-| PDF to markdown with Mistral OCR (figures, references, BibTeX) | `ocr` (`ocr transcribe`, `ocr trim`) | `README.md` (PDF to markdown), header of `scripts/shared/mistral-ocr.py` |
+| PDF to markdown with Mistral OCR (figures, references, BibTeX) | `ocr` (`ocr transcribe`, `ocr trim`) | `docs/ocr.md`, header of `scripts/shared/mistral-ocr.py` |
 | Git branch cleanup | `gitx clean` | docstring of `scripts/managers/gitx.py` |
 | Quick commit and push | `gitx push` (alias `gpq`) | docstring of `scripts/managers/gitx.py` |
 
@@ -48,5 +48,5 @@ The scripts are Managers (ADR 0007, `CONTEXT.md`). Rules:
 ## Pointers
 
 - `CONTEXT.md`: vocabulary (Idea, Backlog, Scope, Env spec, ...). Use these terms.
-- `README.md`: install, undo and tool guide; `LICENSE`: MIT.
+- `README.md`: overview and quick start; `docs/`: the guides it links (install, usage, Claude Code, conda, Geant4, OCR, layout, troubleshooting); `LICENSE`: MIT.
 - `docs/adr/`: decisions. `docs/superpowers/specs/` and `docs/superpowers/plans/`: designs and plans of larger changes.

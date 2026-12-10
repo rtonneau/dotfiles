@@ -213,11 +213,24 @@ fi
 # ─── Overlay ────────────────────────────────────────────────────────
 section Overlay
 OVL="${DOTFILES_PRIVATE:-$HOME/dotfiles-private}"
+LOCAL_CFG="$OVL/git/.gitconfig.local"
+# git/.gitconfig sets core.editor to `code --wait`. Without VS Code, .gitconfig.local needs another
+# editor, or `git commit` fails. In a dry run, a VS Code that would be installed counts as present.
+GIT_EDITOR_FALLBACK=""
+if ! have_code && { [ "$VSCODE" = no ] || [ "$DRY" = 0 ]; }; then
+    if [ "$OS" = mac ] || command -v nano >/dev/null 2>&1; then GIT_EDITOR_FALLBACK=nano
+    else GIT_EDITOR_FALLBACK=vi; fi
+fi
+EDITOR_WRITTEN=0
 write_identity() {
-    local f="$OVL/git/.gitconfig.local"
-    if [ "$DRY" = 1 ]; then tag WOULD "write $f (user.name, user.email)"; return 0; fi
-    mkdir -p "$OVL/git" && printf '[user]\n\tname = %s\n\temail = %s\n' "$GIT_NAME" "$GIT_EMAIL" > "$f" \
-        && tag OK "wrote $f"
+    local what="user.name, user.email"
+    [ -n "$GIT_EDITOR_FALLBACK" ] && what="$what, core.editor = $GIT_EDITOR_FALLBACK (no VS Code)"
+    EDITOR_WRITTEN=1
+    if [ "$DRY" = 1 ]; then tag WOULD "write $LOCAL_CFG ($what)"; return 0; fi
+    mkdir -p "$OVL/git" && {
+        printf '[user]\n\tname = %s\n\temail = %s\n' "$GIT_NAME" "$GIT_EMAIL"
+        [ -z "$GIT_EDITOR_FALLBACK" ] || printf '[core]\n\teditor = %s\n' "$GIT_EDITOR_FALLBACK"
+    } > "$LOCAL_CFG" && tag OK "wrote $LOCAL_CFG ($what)"
 }
 commit_identity() {
     run git -C "$OVL" add git/.gitconfig.local \
@@ -238,6 +251,12 @@ elif [ -n "$GIT_NAME" ]; then
 else
     if [ -e "$OVL" ]; then tag SKIP "$OVL exists"
     else tag SKIP "no overlay (pass --overlay <url>, or --git-name and --git-email to create one; see SETUP.md)"; fi
+fi
+# A .gitconfig.local this run did not write (cloned, kept, or none): never edited, only checked.
+if [ -n "$GIT_EDITOR_FALLBACK" ] && [ "$EDITOR_WRITTEN" = 0 ] \
+    && [ -z "$(git config --file "$LOCAL_CFG" core.editor 2>/dev/null)" ] \
+    && [ -z "$(git config --file "$HOME/.gitconfig.local" core.editor 2>/dev/null)" ]; then
+    tag WARN "no VS Code, and git's editor is 'code --wait': add '[core] editor = $GIT_EDITOR_FALLBACK' to $LOCAL_CFG (or ~/.gitconfig.local)"
 fi
 
 # ─── Bootstrap ──────────────────────────────────────────────────────

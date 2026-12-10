@@ -155,6 +155,11 @@ Write-Section "Overlay"
 $ovl = $env:DOTFILES_PRIVATE
 if (-not $ovl) { $ovl = Join-Path $HOME "dotfiles-private" }
 $identity = Join-Path $ovl "git\.gitconfig.local"
+# git/.gitconfig sets core.editor to `code --wait`. Without VS Code, .gitconfig.local needs another
+# editor, or `git commit` fails. In a dry run, a VS Code that would be installed counts as present.
+$editorFallback = $null
+if (-not (Test-Code) -and ($NoVSCode -or -not $DryRun)) { $editorFallback = "notepad" }
+$editorWritten = $false
 
 if ($Overlay) {
     if (Test-Path $ovl) { Write-Tag "SKIP" "$ovl already exists (not cloned again)" }
@@ -168,13 +173,17 @@ if ($Overlay) {
         elseif (Test-Path $ovl) { Write-Fail "$ovl exists but is not a git repo"; $ready = $false }
         elseif (-not (Invoke-Step "git" @("init", "-q", $ovl))) { Write-Fail "git init $ovl failed"; $ready = $false }
         if ($ready) {
+            $what = "user.name, user.email"
+            if ($editorFallback) { $what += ", core.editor = $editorFallback (no VS Code)" }
+            $editorWritten = $true
             if ($DryRun) {
-                Write-Tag "WOULD" "write $identity (user.name, user.email)"
+                Write-Tag "WOULD" "write $identity ($what)"
             } else {
                 New-Item -ItemType Directory -Force (Split-Path $identity) | Out-Null
                 $text = "[user]`n`tname = $GitName`n`temail = $GitEmail`n"
+                if ($editorFallback) { $text += "[core]`n`teditor = $editorFallback`n" }
                 [System.IO.File]::WriteAllText($identity, $text, (New-Object System.Text.UTF8Encoding($false)))
-                Write-Tag "OK" "wrote $identity"
+                Write-Tag "OK" "wrote $identity ($what)"
             }
             $ok = (Invoke-Step "git" @("-C", $ovl, "add", "git/.gitconfig.local")) -and
                   (Invoke-Step "git" @("-C", $ovl, "-c", "user.name=$GitName", "-c", "user.email=$GitEmail",
@@ -186,6 +195,15 @@ if ($Overlay) {
     Write-Tag "SKIP" "$ovl exists"
 } else {
     Write-Tag "SKIP" "no overlay (pass -Overlay <url>, or -GitName and -GitEmail to create one; see SETUP.md)"
+}
+# A .gitconfig.local this run did not write (cloned, kept, or none): never edited, only checked.
+function Get-ConfigEditor([string]$File) {
+    if (-not (Test-Path $File) -or -not (Test-Git)) { return "" }
+    try { return ((& git config --file $File core.editor 2>$null) | Out-String).Trim() } catch { return "" }
+}
+if ($editorFallback -and -not $editorWritten -and
+    -not (Get-ConfigEditor $identity) -and -not (Get-ConfigEditor (Join-Path $HOME ".gitconfig.local"))) {
+    Write-Tag "WARN" "no VS Code, and git's editor is 'code --wait': add '[core] editor = $editorFallback' to $identity (or ~\.gitconfig.local)"
 }
 
 # --- Bootstrap --------------------------------------------------------------

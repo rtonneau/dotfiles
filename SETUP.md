@@ -179,6 +179,7 @@ private. The design is recorded in
 | Package manager | `brew` (macOS; install it first from brew.sh), `apt`, `dnf` or `pacman`, with `sudo` | `winget` |
 | Installs, when missing | git, Python 3.10+, Node.js 18+, VS Code | Git, Python 3.12, Node.js LTS, VS Code |
 | VS Code | on macOS, and on Linux when a desktop session runs; `--vscode` / `--no-vscode` to choose | unless `-NoVSCode` |
+| Without VS Code | adds `core.editor = nano` (or `vi`) to the identity it writes | adds `core.editor = notepad` to the identity it writes |
 | After installing | `bootstrap.sh`, then `machine set --dev-dir` | checks Developer Mode, then `bootstrap.ps1 -DevDir -G4Root` |
 
 Each script prints one line per action (`[OK]`, `[SKIP]`, `[RUN]`, `[WOULD]`,
@@ -206,9 +207,12 @@ Notes per platform:
 ### 1. Prerequisites
 
 - **git** is required; `bootstrap.sh` refuses to run without it.
-- **VS Code** is linked when present. Without it, `bootstrap.sh` skips the
-  settings link, and you should set `core.editor` (for example `nano`) in your
-  overlay's `.gitconfig.local`, or `git commit` fails with `code: not found`.
+- **VS Code** is optional. Without it, `bootstrap.sh` skips the settings link.
+  The shared `git/.gitconfig` uses `code --wait` as git's editor, so a machine
+  without VS Code needs `core.editor` (for example `nano`) in `.gitconfig.local`,
+  or `git commit` fails with `code: not found`. The setup scripts write it for
+  you (`nano` or `vi`; `notepad` on Windows) when they create the identity and
+  VS Code is skipped or missing, and warn when they did not write the file.
 - **Python 3.10+** runs the Managers (`ai`, `machine`, `homerepo`, `g4`,
   `gitx`, `ocr`). Without it, bootstrap still links the configs but skips the
   `machine` and `ai` steps with a WARN; run them later.

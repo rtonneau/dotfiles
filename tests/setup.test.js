@@ -102,7 +102,8 @@ test("setup.sh clones a fork, adds upstream, creates the overlay identity, and a
   const remotes = spawnSync("git", ["-C", path.join(home, "dotfiles"), "remote"], { encoding: "utf8" }).stdout;
   assert.match(remotes, /upstream/);
   const ident = path.join(home, "dotfiles-private", "git", ".gitconfig.local");
-  assert.equal(fs.readFileSync(ident, "utf8"), "[user]\n\tname = A B\n\temail = a@example.com\n");
+  // A [core] editor block follows when this machine has no VS Code (tested on its own below).
+  assert.ok(fs.readFileSync(ident, "utf8").startsWith("[user]\n\tname = A B\n\temail = a@example.com\n"));
   const log = spawnSync("git", ["-C", path.join(home, "dotfiles-private"), "log", "--oneline"], { encoding: "utf8" });
   assert.match(log.stdout, /chore: git identity/);
 
@@ -111,6 +112,30 @@ test("setup.sh clones a fork, adds upstream, creates the overlay identity, and a
   assert.equal(again.status, 0, again.out);
   assert.match(again.out, /\[SKIP\] .*dotfiles already exists/);
   assert.equal(fs.readFileSync(ident, "utf8"), "kept\n", "the rerun overwrote the identity");
+});
+
+test("setup.sh sets a git editor in the new identity when VS Code is skipped and missing", () => {
+  const home = tmpdir("setup-home-");
+  const r = setupSh(["--skip-packages", "--skip-bootstrap", "--no-vscode", "--repo", tinyRepo(),
+    "--git-name", "A B", "--git-email", "a@example.com"], {
+    HOME: home, SETUP_UNAME_S: "Linux", SETUP_UNAME_M: "x86_64",
+    PATH: isolatedPath(tmpdir("setup-bin-"), isolatedBinDir(["code"])),
+  });
+  assert.equal(r.status, 0, r.out);
+  const text = fs.readFileSync(path.join(home, "dotfiles-private", "git", ".gitconfig.local"), "utf8");
+  assert.match(text, /^\[user\]\n\tname = A B\n\temail = a@example\.com\n\[core\]\n\teditor = (nano|vi)\n$/);
+  assert.match(r.out, /core\.editor = (nano|vi) \(no VS Code\)/);
+});
+
+test("setup.sh only warns about the editor when it did not write the identity", () => {
+  const home = tmpdir("setup-home-");
+  const r = setupSh(["--dry-run", "--skip-packages", "--skip-bootstrap", "--no-vscode"], {
+    HOME: home, SETUP_UNAME_S: "Linux", SETUP_UNAME_M: "x86_64",
+    PATH: isolatedPath(tmpdir("setup-bin-"), isolatedBinDir(["code"])),
+  });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /\[WARN\] no VS Code, and git's editor is 'code --wait'/);
+  assert.deepEqual(fs.readdirSync(home), [], "the dry run wrote into HOME");
 });
 
 test("setup.sh fails when ~/dotfiles exists but is not a repo, and skips bootstrap", () => {

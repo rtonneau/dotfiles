@@ -1,0 +1,152 @@
+{
+  "servers": [
+    {
+      "name": "jupyter",
+      "description": "Read, edit and run Jupyter notebooks on a local Jupyter server",
+      "direct": true,
+      "kind": "uvx",
+      "package": "jupyter-mcp-server",
+      "env": {
+        "JUPYTER_URL": "http://localhost:8888",
+        "ALLOW_IMG_OUTPUT": "true",
+        "RECONNECT_INTERVAL": "5"
+      },
+      "secrets": ["JUPYTER_TOKEN"],
+      "codex": { "startup_timeout_sec": 60, "tool_timeout_sec": 120 }
+    },
+    {
+      "name": "word",
+      "description": "Live editing of Microsoft Word documents",
+      "kind": "uvx",
+      "package": "word-mcp-live",
+      "entry": "word_mcp_server",
+      "clients": ["codex"]
+    },
+    {
+      "name": "android-studio",
+      "description": "stdio bridge to the MCP server inside Android Studio (port 24601)",
+      "kind": "local",
+      "path": "mcp/android-studio/android-studio-mcp.py",
+      "command": { "windows": "python", "linux": "python3" }
+    },
+    {
+      "name": "literarthur",
+      "description": "LiterArthur Dashboard: see and move the open tab, search and read the paper base, change it (Publish and runs need the user's click)",
+      "kind": "command",
+      "command": { "windows": "literarthur", "linux": "literarthur" },
+      "args": ["mcp"],
+      "install": "run dashboard/install.ps1 in the LiterArthur repository (cargo install --path crates/cli)"
+    },
+    {
+      "name": "mcp-hub",
+      "description": "The MCP hub: one entry point to the Hub-served servers of this manifest (list, describe, call, install)",
+      "direct": true,
+      "kind": "local",
+      "path": "mcp/mcp-hub/mcp-hub.py",
+      "command": { "windows": "python", "linux": "python3" }
+    },
+    {
+      "name": "deckcraft",
+      "description": "Make presentations with DeckCraft (attaches to the app started with: deckcraft --control 7990, else headless)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\DeckCraft\\deckcraft-cli.exe", "C:\\Program Files\\ArtCraft\\DeckCraft\\deckcraft-cli.exe"], "linux": "deckcraft-cli" },
+      "live": ["mcp", "--connect", "7990"],
+      "headless": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/deckcraft/releases"
+    },
+    {
+      "name": "figcraft",
+      "description": "Design with FigCraft (attaches to the app started with: figcraft --control 7991, else headless)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\FigCraft\\figcraft-cli.exe", "C:\\Program Files\\ArtCraft\\FigCraft\\figcraft-cli.exe"], "linux": "figcraft-cli" },
+      "live": ["mcp", "--attach", "7991"],
+      "headless": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/figcraft/releases"
+    },
+    {
+      "name": "pdfcraft",
+      "description": "Read and edit PDFs with PdfCraft (headless, no window)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\PdfCraft\\pdfcraft-cli.exe", "C:\\Program Files\\ArtCraft\\PdfCraft\\pdfcraft-cli.exe"], "linux": "pdfcraft-cli" },
+      "args": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/pdfcraft/releases"
+    },
+    {
+      "name": "gridcraft",
+      "description": "Edit spreadsheets with GridCraft (attaches to the app started with: gridcraft --control 7992, else headless)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\GridCraft\\gridcraft-cli.exe", "C:\\Program Files\\ArtCraft\\GridCraft\\gridcraft-cli.exe"], "linux": "gridcraft-cli" },
+      "live": ["mcp", "--connect", "7992"],
+      "headless": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/gridcraft/releases"
+    },
+    {
+      "name": "wordcraft",
+      "description": "Write and edit Word documents with WordCraft (attaches to the app started with: wordcraft --control 7993, else headless)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\WordCraft\\wordcraft-cli.exe", "C:\\Program Files\\ArtCraft\\WordCraft\\wordcraft-cli.exe"], "linux": "wordcraft-cli" },
+      "live": ["mcp", "--connect", "127.0.0.1:7993"],
+      "headless": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/wordcraft/releases"
+    },
+    {
+      "name": "vectorcraft",
+      "description": "Draw vector illustrations with VectorCraft (attaches to the app started with: vectorcraft --control 7979, else headless)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\VectorCraft\\vectorcraft-cli.exe", "C:\\Program Files\\ArtCraft\\VectorCraft\\vectorcraft-cli.exe"], "linux": "vectorcraft-cli" },
+      "live": ["mcp", "--connect", "127.0.0.1:7979"],
+      "headless": ["mcp", "--headless"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/vectorcraft/releases"
+    },
+    {
+      "name": "solidcraft",
+      "description": "Model CAD designs with SolidCraft (headless, no window)",
+      "direct": true,
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\SolidCraft\\solidcraft-cli.exe", "C:\\Program Files\\ArtCraft\\SolidCraft\\solidcraft-cli.exe"], "linux": "solidcraft-cli" },
+      "args": ["mcp", "--headless"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/solidcraft/releases"
+    },
+    {
+      "name": "photocraft",
+      "description": "Edit images with PhotoCraft (attaches to the app started with: photocraft --control 7993, else headless)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\PhotoCraft\\photocraft-cli.exe", "C:\\Program Files\\ArtCraft\\PhotoCraft\\photocraft-cli.exe"], "linux": "photocraft-cli" },
+      "live": ["mcp", "--bridge", "7993"],
+      "headless": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/photocraft/releases"
+    },
+    {
+      "name": "anicraft",
+      "description": "Make animations with AniCraft (headless, no window)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\AniCraft\\anicraft-cli.exe", "C:\\Program Files\\ArtCraft\\AniCraft\\anicraft-cli.exe"], "linux": "anicraft-cli" },
+      "args": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/anicraft/releases"
+    },
+    {
+      "name": "craft-anything",
+      "description": "Investigate files, apps, websites and devices with Craft Anything (headless; Ghidra via GHIDRA_INSTALL_DIR)",
+      "kind": "command",
+      "command": { "windows": ["C:\\Program Files\\Craft Anything\\craft-anything-cli.exe", "C:\\Program Files\\ArtCraft\\Craft Anything\\craft-anything-cli.exe"], "linux": "craft-anything-cli" },
+      "args": ["mcp"],
+      "install": "ArtCraft Launcher or https://github.com/storytold/craft-anything/releases"
+    },
+    {
+      "name": "orket",
+      "description": "Local scheduler of native simulations: job status, logs and submission (g4-study submit hands it Study runs)",
+      "direct": true,
+      "kind": "command",
+      "command": { "windows": "orketctl", "linux": "orketctl" },
+      "args": ["mcp"],
+      "install": "Build and install orket from its repo (it puts orketctl.exe in %LOCALAPPDATA%\\orket\\bin, on the PATH)"
+    },
+    {
+      "name": "egui-rad-builder",
+      "description": "Design egui interfaces without the GUI: named in-memory projects, layout operations, undo/redo and Rust code generation",
+      "kind": "command",
+      "command": { "windows": "C:\\DEV\\RUST\\egui-rad-builder\\target\\release\\egui-rad-builder-mcp.exe", "linux": "egui-rad-builder-mcp" },
+      "install": "In the egui-rad-builder repo: cargo build --release --bin egui-rad-builder-mcp (on Linux, put the binary on the PATH)"
+    }
+  ]
+}

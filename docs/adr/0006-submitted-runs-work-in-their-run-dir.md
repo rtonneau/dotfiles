@@ -1,0 +1,7 @@
+# Submitted runs work in their run dir, on their input copies
+
+_ADR 0006, recorded 2026-11-26 (session 2026-11-25__fix-containment-for-study-layouts)._
+
+<!-- Format adapted from mattpocock-skills' domain-modeling (ADR-FORMAT.md): https://github.com/mattpocock/skills.git -->
+
+orket runs a geant4-kind job inside an AppContainer whose write scope is its `working_dir`, and the studies root (`STUDIES_ROOT`) is a `[[write]]` runs root of the kind profile. A Submitted run that used the caller's working directory (a project under `DEV_DIR`) would need a grant there, and the container cannot read inputs outside what the kind profile names. A Submitted run therefore uses its run directory (`<study>\runs\<set>\<id>`) as the job's `working_dir`, and each argument that names an input file, also as `key=value` or `--opt=value`, names the copy the wrapper made in `input\` instead. The stamp's `commandLine` shows the rewritten arguments and `argsTemplate` keeps what was given. `run` and `analyze` are unchanged: they keep the caller's cwd and arguments. We rejected a grant per project directory (a manual admin step for every project) and a grant on `DEV_DIR` (it opens the whole dev tree to every contained run). The cost: a macro that includes another file by a relative path (`/control/execute other.mac`) now resolves it against the run directory, where only the copies of the arguments exist, so such files must be passed explicitly (as arguments or with `--input`).

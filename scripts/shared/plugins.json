@@ -1,0 +1,21 @@
+{
+  "marketplaces": [
+    { "name": "grill-plan-ship", "source": "rtonneau/grill-plan-ship" },
+    { "name": "superpowers-marketplace", "source": "obra/superpowers-marketplace" },
+    { "name": "planning-with-files", "source": "OthmanAdi/planning-with-files" },
+    { "name": "claude-deep-review", "source": "Iron-Ham/claude-deep-review" },
+    { "name": "claude-plugins-official", "source": "anthropics/claude-plugins-official" },
+    { "name": "mattpocock", "source": "mattpocock/skills" },
+    { "name": "bumps", "source": "rtonneau/BUMPS" }
+  ],
+  "plugins": [
+    { "id": "grill-plan-ship@grill-plan-ship", "alias": "gps" },
+    { "id": "superpowers@superpowers-marketplace", "alias": "sp" },
+    { "id": "mattpocock-skills@mattpocock", "alias": "pocock" },
+    { "id": "planning-with-files@planning-with-files", "alias": "pwf" },
+    { "id": "deep-review@claude-deep-review" },
+    { "id": "clangd-lsp@claude-plugins-official" },
+    { "id": "rust-analyzer-lsp@claude-plugins-official" },
+    { "id": "bumps@bumps" }
+  ]
+}

@@ -1,0 +1,8 @@
+# Shell scripts run by Git Bash (Claude Code hooks) must stay LF even when
+# core.autocrlf=true: a CRLF checkout breaks them ("$'\r': command not found").
+claude/hooks/*.sh text eol=lf
+claude/hooks/check-env text eol=lf
+shell/.bashrc text eol=lf
+# Manager launchers: bash ones LF (Git Bash, Linux), .cmd ones CRLF (cmd labels).
+bin/* text eol=lf
+bin/*.cmd text eol=crlf

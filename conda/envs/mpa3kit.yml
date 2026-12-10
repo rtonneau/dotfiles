@@ -1,0 +1,10 @@
+name: mpa3kit
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - numpy
+  - pip
+# not on PyPI, install manually (pip install -e <path>) after create:
+#   mpa3kit (local: ${DEV_DIR}/python/mpa3kit)

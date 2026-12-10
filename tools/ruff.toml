@@ -1,0 +1,10 @@
+# Exported from current VS Code Ruff settings.
+line-length = 79
+
+
+[lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM"]  # "I" enables isort
+
+[lint.isort]
+known-first-party = ["src"]
+

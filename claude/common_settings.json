@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/plugins-version.sh"
+          },
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$HOME/.claude/hooks/check-env.ps1\" -Hook"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/check-env --hook"
+          }
+        ]
+      }
+    ]
+  }
+}

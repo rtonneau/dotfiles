@@ -1,0 +1,68 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"templates.Author": "R Tonneau [r.tonneau@protonmail.com]",
+		"terminal.explorerKind": "external",
+		"terminal.integrated.defaultProfile.windows": "PowerShell",
+		"workbench.iconTheme": "vs-seti",
+		"comment-divider.length": 72,
+		"comment-divider.mainHeaderTransform": "uppercase",
+		"comment-divider.shouldLengthIncludeIndent": true,
+		"files.associations": {
+			"*.geo": "csharp",
+			"*.par": "csharp"
+		},
+		"ruff.organizeImports": true,
+		"git.confirmSync": false,
+		"git.useIntegratedAskPass": false,
+		"git.terminalAuthentication": false,
+		"terminal.integrated.env.windows": {
+			"GIT_CONFIG_GLOBAL": "${userHome}/dotfiles/git/.gitconfig"
+		},
+		"terminal.integrated.env.osx": {
+			"GIT_CONFIG_GLOBAL": "${userHome}/dotfiles/git/.gitconfig"
+		},
+		"terminal.integrated.env.linux": {
+			"GIT_CONFIG_GLOBAL": "${userHome}/dotfiles/git/.gitconfig"
+		},
+		"github.copilot.chat.useProjectTemplates": true,
+		"github.copilot.chat.codesearch.enabled": true,
+		"github.copilot.enable": {
+			"*": true,
+			"plaintext": false,
+			"markdown": true
+		},
+		"chat.agent.enabled": true,
+		"chat.agent.maxRequests": 100,
+		"chat.tools.urls.autoApprove": {
+			"https://code.visualstudio.com": true,
+			"https://github.com/microsoft/vscode/wiki/*": true,
+			"https://geant4.web.cern.ch": {
+				"approveRequest": true,
+				"approveResponse": false
+			},
+			"https://github.com/search": {
+				"approveRequest": false,
+				"approveResponse": true
+			},
+			"https://*.cern.ch": true,
+			"https://docs.rs": true
+		},
+		"chat.viewSessions.orientation": "stacked",
+		"editor.semanticTokenColorCustomizations": {
+			"enabled": true,
+			"rules": {
+				"*.mutable": {
+					"underline": false,
+					"foreground": "#d9bbfc"
+				}
+			}
+		},
+		"markdown-preview-enhanced.previewTheme": "solarized-dark.css",
+		"markdown-preview-enhanced.codeBlockTheme": "monokai.css"
+	}
+}

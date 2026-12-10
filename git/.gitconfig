@@ -1,0 +1,26 @@
+[user]
+	name = Romain Tonneau
+	email = r.tonneau@protonmail.com
+[init]
+	defaultBranch = main
+[core]
+	editor = code --wait
+	excludesfile = ~/.gitignore_global
+[diff]
+    tool = vscode
+[difftool "vscode"]
+    cmd = code --wait --diff $LOCAL $REMOTE
+[merge]
+    tool = vscode
+[mergetool "vscode"]
+    cmd = code --wait $MERGED
+[color]
+    ui = auto
+[url "git@github.com:"]
+	insteadOf = https://github.com/
+# Machine-specific settings. Missing files are ignored, and later files win.
+#   ~/.gitconfig.windows  linked by bootstrap.ps1 to git/.gitconfig.windows
+#   ~/.gitconfig.local    untracked; your own per-machine overrides
+[include]
+	path = ~/.gitconfig.windows
+	path = ~/.gitconfig.local

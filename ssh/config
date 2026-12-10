@@ -1,0 +1,9 @@
+# SSH Config
+
+# Machine-specific hosts and keys (untracked, optional). Read first, so its
+# keys are tried before the shared ones.
+Include ~/.ssh/config.local
+
+Host github.com
+    AddKeysToAgent yes
+    IdentityFile ~/.ssh/id_ed25519

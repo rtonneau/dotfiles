@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "github": {
+    "enabled": true,
+    "detected_at": "2026-09-28T08:27:18.153Z"
+  },
+  "release": {
+    "versionFiles": []
+  }
+}

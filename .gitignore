@@ -1,0 +1,12 @@
+# grill-plan-ship: /gps start re-adds ".work/" when no line matches it, so it
+# stays listed and the negation below keeps session files tracked in git.
+.work/
+!.work/
+.scratch/
+.work/sessions/.current-session
+.work/sessions/.pending-seeds.json*
+.work/sessions/*/.write-payload.md
+.work/sessions/*/.changelog-payload.md
+
+# Project cache of homerepo find: one file per machine, rebuilt on demand.
+scripts/shared/projects/*.json

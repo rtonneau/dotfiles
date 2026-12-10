@@ -1,0 +1,4 @@
+# Windows-only git settings. bootstrap.ps1 links this file to ~/.gitconfig.windows,
+# which git/.gitconfig includes. Other machines don't have that file, so skip it.
+[core]
+	sshCommand = C:/Windows/System32/OpenSSH/ssh.exe

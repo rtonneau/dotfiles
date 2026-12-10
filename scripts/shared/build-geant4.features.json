@@ -1,0 +1,38 @@
+{
+  "_help": "Edit this file to add or toggle Geant4 build features. Placeholders in cmake flags: {vcpkg} {install} {data} (forward slashes). 'vcpkg' packages are installed for x64-windows. Set enabled=false to skip a feature.",
+  "core": {
+    "cmake": [
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_INSTALL_PREFIX={install}",
+      "-DCMAKE_TOOLCHAIN_FILE={vcpkg}/scripts/buildsystems/vcpkg.cmake",
+      "-DCMAKE_CXX_STANDARD=17",
+      "-DGEANT4_BUILD_MULTITHREADED=ON",
+      "-DGEANT4_INSTALL_DATA=ON",
+      "-DGEANT4_INSTALL_DATADIR={data}",
+      "-DGEANT4_INSTALL_EXAMPLES=ON"
+    ]
+  },
+  "features": {
+    "qt": {
+      "enabled": true,
+      "vcpkg": ["qtbase"],
+      "cmake": ["-DGEANT4_USE_QT=ON", "-DGEANT4_USE_QT_QT6=ON", "-DGEANT4_USE_OPENGL_WIN32=ON"]
+    },
+    "hdf5": {
+      "enabled": true,
+      "vcpkg": ["hdf5[cpp,threadsafe]"],
+      "cmake": ["-DGEANT4_USE_HDF5=ON", "-DHDF5_ROOT={vcpkg}/installed/x64-windows"],
+      "note": "HDF5_ROOT is required: without it FindHDF5 ends in HDF5_hdf5_LIBRARY-NOTFOUND with vcpkg."
+    },
+    "zlib": {
+      "enabled": true,
+      "vcpkg": ["zlib"],
+      "cmake": ["-DGEANT4_USE_SYSTEM_ZLIB=ON"]
+    },
+    "gdml": {
+      "enabled": false,
+      "vcpkg": ["xerces-c"],
+      "cmake": ["-DGEANT4_USE_GDML=ON"]
+    }
+  }
+}

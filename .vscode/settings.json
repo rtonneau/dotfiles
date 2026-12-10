@@ -1,0 +1,214 @@
+{
+  // ─── General ────────────────────────────────────────────────
+  "templates.Author": "R Tonneau [r.tonneau@protonmail.com]",
+
+  // ─── Terminal ────────────────────────────────────────────────
+  "terminal.explorerKind": "external",
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "terminal.integrated.tabs.defaultColor": "terminal.ansiYellow",
+
+  // ─── Editor ────────────────────────────────────────────────
+  "editor.rulers": [72, 79],
+  "editor.formatOnSave": true,
+  "editor.unicodeHighlight.invisibleCharacters": false,
+  "editor.unicodeHighlight.ambiguousCharacters": false,
+  "editor.unicodeHighlight.nonBasicASCII": false,
+  "editor.wordWrapColumn": 79,
+  "editor.renderWhitespace": "all",
+  "editor.minimap.enabled": false,
+  "editor.inlayHints.enabled": "on",
+
+  "workbench.iconTheme": "vs-seti",
+
+  "comment-divider.length": 72,
+  "comment-divider.mainHeaderTransform": "uppercase",
+  "comment-divider.shouldLengthIncludeIndent": true,
+
+  "files.trimTrailingWhitespace": true,
+  "files.associations": {
+    "*.geo": "csharp",
+    "*.par": "csharp",
+  },
+
+  // ─── SSH ─────────────────────────────────────────────────
+  "remote.SSH.configFile": "~/dotfiles/ssh/config",
+
+  // ─── Python ────────────────────────────────────────────────
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.formatOnType": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit",
+    },
+  },
+  "python.analysis.typeCheckingMode": "standard",
+  "python.analysis.completeFunctionParens": true,
+  "ruff.organizeImports": true,
+  "ruff.configuration": "~/dotfiles/tools/ruff.toml",
+
+  // ─── Git ────────────────────────────────────────────────
+  "git.autofetch": true,
+  "git.enableSmartCommit": true,
+  "git.confirmSync": false,
+  "git.requireGitUserConfig": false,
+  "git.path": "git",
+  "git.useIntegratedAskPass": false,
+  "git.terminalAuthentication": false,
+  "terminal.integrated.env.windows": {
+    "GIT_CONFIG_GLOBAL": "${userHome}/dotfiles/git/.gitconfig",
+  },
+  "terminal.integrated.env.osx": {
+    "GIT_CONFIG_GLOBAL": "${userHome}/dotfiles/git/.gitconfig",
+  },
+  "terminal.integrated.env.linux": {
+    "GIT_CONFIG_GLOBAL": "${userHome}/dotfiles/git/.gitconfig",
+  },
+
+  // ─── GitHub ────────────────────────────────────────────────
+  "github.copilot.chat.useProjectTemplates": true,
+  "github.copilot.chat.codesearch.enabled": true,
+  "github.copilot.enable": {
+    "*": true,
+    "plaintext": false,
+    "markdown": true,
+  },
+  "chat.agent.enabled": true,
+  "github.copilot.nextEditSuggestions.enabled": true,
+  "chat.agent.maxRequests": 100,
+  "chat.tools.urls.autoApprove": {
+    "https://code.visualstudio.com": true,
+    "https://github.com/microsoft/vscode/wiki/*": true,
+    "https://geant4.web.cern.ch": {
+      "approveRequest": true,
+      "approveResponse": false,
+    },
+    "https://github.com/search": {
+      "approveRequest": false,
+      "approveResponse": true,
+    },
+    "https://*.cern.ch": true,
+    "https://docs.rs": true,
+  },
+  "chat.viewSessions.orientation": "stacked",
+
+  // ─── C/C++ ────────────────────────────────────────────────
+  "C_Cpp.autocompleteAddParentheses": true,
+  "C_Cpp.default.cStandard": "c17",
+  "C_Cpp.default.cppStandard": "c++17",
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "C_Cpp.errorSquiggles": "enabled",
+  "C_Cpp.intelliSenseEngine": "default",
+  "C_Cpp.default.includePath": [
+    "${env:G4_ROOT}/include/Geant4",
+    "${workspaceFolder}/include/**",
+    "${workspaceFolder}/header/**",
+    "${workspaceFolder}/src/**",
+  ],
+  "C_Cpp.default.defines": [
+    "WIN32",
+    "_WINDLL",
+    "G4INTY_USE_XT",
+    "G4UI_USE",
+    "G4VIS_USE",
+    "G4STORE_VECTOR_WITH_OWNERSHIP",
+    "G4ANALYSIS_USE_HDF5",
+  ],
+
+  // ─── RUST ────────────────────────────────────────────────
+  "editor.semanticTokenColorCustomizations": {
+    "enabled": true,
+    "rules": {
+      "*.mutable": {
+        "underline": false,
+        "foreground": "#d9bbfc",
+      },
+    },
+  },
+
+  // ─── markdown ────────────────────────────────────────────────
+  "markdown-preview-enhanced.previewTheme": "solarized-dark.css",
+  "markdown-preview-enhanced.codeBlockTheme": "monokai.css",
+
+  // ─── Cmake ────────────────────────────────────────────────
+  "makefile.configurations": [],
+  "cmake.buildDirectory": "${workspaceFolder}/build",
+  "cmake.configureOnOpen": true,
+  "cmake.configureOnEdit": true,
+  "cmake.generator": "Ninja",
+  //"#cmake.defaultKit": "Visual Studio Community 2026 Release - amd64",
+  //"cmake.generator": "Ninja Multi-Config",
+  //"cmake.generator": "Visual Studio 18 2026",
+  //"cmake.buildArgs": [
+  //  "-j8",  // Use 8 parallel jobs for building
+  //],
+  "cmake.parallelJobs": 0, // Use all available cores for building
+  "cmake.configureArgs": [
+    "-DGEANT4_INSTALL_DIR=${env:G4_ROOT}",
+    "-DGeant4_DIR=${env:G4_ROOT}/lib/cmake/Geant4",
+    "-DCMAKE_PREFIX_PATH=${env:G4_ROOT};${env:G4_ROOT}/../LIB/G4Vox-install",
+  ],
+  // Visual Studio / MSVC paths come from the selected kit ("CMake: Select a Kit"),
+  // never hardcode them here: they differ per machine and change on every VS update.
+  "cmake.environment": {
+    "PATH": "${env:PATH}",
+  },
+  "cmake.configureEnvironment": {
+    "PATH": "${env:USER_VCPKG_ROOT}/installed/x64-windows/bin;${env:PATH}",
+    "HDF5_ROOT": "${env:USER_VCPKG_ROOT}/installed/x64-windows/share/hdf5",
+    "HDF5_DIR": "${env:USER_VCPKG_ROOT}/installed/x64-windows/share/hdf5",
+    "VCPKG_ROOT": "${env:USER_VCPKG_ROOT}",
+  },
+  "cmake.configureSettings": {
+    "CMAKE_TOOLCHAIN_FILE": "${env:USER_VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+    "CMAKE_TOOLCHAIN_FILE": "${env:USER_VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+  },
+  "cmake.defaultVariants": {
+    "buildType": {
+      "default": "reldeb",
+      "description": "The build type.",
+      "choices": {
+        "debug": {
+          "short": "Debug",
+          "long": "Disable optimizations - include debug information.",
+          "buildType": "Debug",
+        },
+        "release": {
+          "short": "Release",
+          "long": "Optimize for speed - exclude debug information.",
+          "buildType": "Release",
+        },
+        "minsize": {
+          "short": "MinSizeRel",
+          "long": "Optimize for smallest binary size - exclude debug information.",
+          "buildType": "MinSizeRel",
+        },
+        "reldeb": {
+          "short": "RelWithDebInfo",
+          "long": "Optimize for speed - include debug information.",
+          "buildType": "RelWithDebInfo",
+        },
+        "unspecified": {
+          "short": "Unspecified",
+          "long": "Let CMake pick the default build type.",
+          "buildType": "Unspecified",
+        },
+      },
+    },
+  },
+  "security.workspace.trust.untrustedFiles": "open",
+  "csv.enabled": false,
+  "powershell.powerShellDefaultVersion": "Windows PowerShell (x64)",
+  "terminal.integrated.stickyScroll.enabled": false,
+  "claudeCode.preferredLocation": "sidebar",
+  "workbench.secondarySideBar.showLabels": false,
+  "diffEditor.maxComputationTime": 0,
+  "githubPullRequests.createOnPublishBranch": "never",
+  "workbench.editorAssociations": {
+    "*.csv": "default",
+    "*.tsv": "default",
+    "*.tab": "default",
+    "*.psv": "default",
+  },
+}

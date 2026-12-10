@@ -1,0 +1,19 @@
+# User unit: an ssh-agent with a fixed socket, $XDG_RUNTIME_DIR/ssh-agent.socket.
+# shell/.bashrc uses the socket when it exists, and services (t3code) can
+# point SSH_AUTH_SOCK at it. After a boot the agent is empty: run `ssh-add` once.
+# Install (Linux with systemd):
+#   mkdir -p ~/.config/systemd/user
+#   ln -s ~/dotfiles/shell/systemd/ssh-agent.service ~/.config/systemd/user/
+#   systemctl --user enable --now ssh-agent.service
+[Unit]
+Description=SSH key agent (fixed socket)
+Documentation=man:ssh-agent(1)
+
+[Service]
+Type=simple
+Environment=SSH_AUTH_SOCK=%t/ssh-agent.socket
+ExecStart=/usr/bin/ssh-agent -D -a $SSH_AUTH_SOCK
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

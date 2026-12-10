@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# ~/dotfiles/claude/hooks/check-env
+#
+# Linux / macOS validator for the dev environment variables: bash port of
+# claude/hooks/check-env.ps1, reduced to DEV_DIR (ADR 0004). This is the only
+# place on Linux that knows what a valid value looks like; `machine set` and
+# the Claude Code SessionStart hook call it.
+#
+#   DEV_DIR  dev root (e.g. ~/DEV or ~/projects). Optional on Linux: unset is a
+#            WARN (p with no argument cannot work), a value that is not an
+#            existing directory is a FAIL. No Geant4 markers are checked.
+#
+# Usage:
+#   check-env          human-readable report, exit 1 if any check FAILs
+#   check-env --hook   for Claude Code hooks: silent when everything is fine,
+#                      otherwise prints {"systemMessage": "..."}; always exits 0
+#
+# On Windows (Git Bash, MSYS, Cygwin) it does nothing and exits 0:
+# check-env.ps1 is the validator there.
+
+set -uo pipefail
+
+hook=0
+case "${1:-}" in
+    --hook) hook=1 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    "") ;;
+    *) echo "check-env: unknown option '$1' (use --hook or --help)" >&2; exit 2 ;;
+esac
+
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*) exit 0 ;;
+esac
+
+levels=()
+texts=()
+add() { levels+=("$1"); texts+=("$2"); }
+
+# --- DEV_DIR ---------------------------------------------------------------
+dev="${DEV_DIR:-}"
+if [ -z "${dev//[[:space:]]/}" ]; then
+    add WARN "DEV_DIR is not set: 'p' with no argument cannot work - run 'machine set --dev-dir <path>' (~/dotfiles/bin/machine), then restart your shell."
+elif [ ! -d "$dev" ]; then
+    add FAIL "DEV_DIR='$dev' is not an existing directory."
+else
+    add OK "DEV_DIR = $dev"
+fi
+
+# --- report ----------------------------------------------------------------
+failed=0
+problems=()
+for i in "${!levels[@]}"; do
+    [ "${levels[$i]}" = FAIL ] && failed=1
+    [ "${levels[$i]}" != OK ] && problems+=("${texts[$i]}")
+done
+
+if [ "$hook" = 1 ]; then
+    if [ "${#problems[@]}" -gt 0 ]; then
+        msg="Environment check: "
+        for i in "${!problems[@]}"; do
+            [ "$i" -gt 0 ] && msg+=" | "
+            msg+="${problems[$i]}"
+        done
+        msg="${msg//\\/\\\\}"
+        msg="${msg//\"/\\\"}"
+        msg="${msg//$'\t'/\\t}"
+        msg="${msg//$'\n'/\\n}"
+        msg="${msg//$'\r'/\\r}"
+        printf '{"systemMessage":"%s"}\n' "$msg"
+    fi
+    exit 0
+fi
+
+for i in "${!levels[@]}"; do
+    case "${levels[$i]}" in
+        OK) color='\033[32m' ;; WARN) color='\033[33m' ;; *) color='\033[31m' ;;
+    esac
+    [ -t 1 ] || color=''
+    if [ -n "$color" ]; then
+        printf "  ${color}[%s] %s\033[0m\n" "${levels[$i]}" "${texts[$i]}"
+    else
+        printf '  [%s] %s\n' "${levels[$i]}" "${texts[$i]}"
+    fi
+done
+exit "$failed"

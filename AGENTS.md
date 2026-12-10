@@ -7,6 +7,7 @@ Personal config and tooling for several machines (Windows, Linux, Raspberry Pi).
 | Capability | Entry points | Detail |
 | --- | --- | --- |
 | Install and undo the profile links | `bootstrap.sh`, `bootstrap.ps1` | `README.md` |
+| Set up a new machine (prerequisites, clone, overlay, bootstrap) | `setup.sh` (Linux, macOS, Raspberry Pi), `setup.ps1` (Windows) | `SETUP.md`, header of each script; tests in `tests/setup.test.js` |
 | HOMEREPO: per-device router of all projects (stores live in the Private overlay `~/dotfiles-private` or `DOTFILES_PRIVATE`, not in this repo) | `homerepo setup`, `homerepo link`, `homerepo add` | `homerepo/README.md`, docstring of `scripts/managers/homerepo.py`, `docs/adr/0008-public-repo-with-private-overlay.md` |
 | Project navigation by name | `homerepo find`, `p` and `inp` in `shell/.bashrc` and the PowerShell profile | docstring of `scripts/managers/homerepo.py`; it reads the HOMEREPO table too |
 | Claude Code wiring (settings, skills, hooks, HUD) | `ai bootstrap`, `ai claude setup`, `ai claude sync-settings`, `ai claude sync-skills`, `ai claude hud` (`bin/ai`, `scripts/managers/ai/claude.py`) | module docstring of `scripts/managers/ai/claude.py`, `claude/COMMON_CLAUDE.md` (global instructions), `claude/common_settings.json` |

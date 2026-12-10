@@ -296,6 +296,11 @@ Nothing else is installed or downloaded.
 
 ## Install
 
+On a new machine, `setup.sh` (Linux, macOS, Raspberry Pi) and `setup.ps1`
+(Windows) install the prerequisites, clone, create the private overlay and run
+the installer below for you: see [`SETUP.md`](SETUP.md#quick-path-the-setup-scripts).
+The steps below run the installer by hand.
+
 ### Windows (PowerShell)
 
 ```powershell

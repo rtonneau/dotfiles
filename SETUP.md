@@ -13,9 +13,41 @@ own machines, skip to [Another machine of the author](#another-machine-of-the-au
 
 ---
 
+## Quick path: the setup scripts
+
+`setup.sh` (Linux, macOS, Raspberry Pi 5) and `setup.ps1` (Windows) do
+procedure steps 1, 2, 3 and 5 for you. They install the missing prerequisites,
+clone your fork, create the private overlay with your git identity, and run
+bootstrap. They run before the repo exists, so download one, read it, then run it.
+Always dry run first.
+
+Linux, macOS, Raspberry Pi:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/rtonneau/dotfiles/main/setup.sh
+opts=(--repo https://github.com/<you>/dotfiles --git-name "Your Name" --git-email you@example.com --dev-dir ~/dev)
+bash setup.sh --dry-run "${opts[@]}"     # preview; changes nothing
+bash setup.sh "${opts[@]}"               # apply (asks for your sudo password on Linux)
+```
+
+Windows (PowerShell; turn on Developer Mode first):
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/rtonneau/dotfiles/main/setup.ps1 -OutFile setup.ps1
+powershell -ExecutionPolicy Bypass -File .\setup.ps1 -DryRun -Repo https://github.com/<you>/dotfiles `
+    -GitName "Your Name" -GitEmail you@example.com -DevDir C:\DEV
+powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Repo https://github.com/<you>/dotfiles `
+    -GitName "Your Name" -GitEmail you@example.com -DevDir C:\DEV
+```
+
+Then do step 4 (the configs are already linked, so your edits apply right
+away), restart your terminal, and continue with step 6. The script is safe to
+rerun: anything already in place is skipped. What it does on each platform is in
+[Guide: the setup scripts](#the-setup-scripts).
+
 ## Procedure
 
-Tick each step before going to the next. Every command that changes something
+The same steps by hand. Tick each step before going to the next. Every command that changes something
 has a dry run: run it first and read the output.
 
 ### 1. Prerequisites
@@ -138,6 +170,38 @@ The configs are linked, not copied. Editing `~/.gitconfig` edits
 profile. Everything works without the overlay; it only adds what must stay
 private. The design is recorded in
 [ADR 0008](docs/adr/0008-public-repo-with-private-overlay.md).
+
+### The setup scripts
+
+| | `setup.sh` | `setup.ps1` |
+|---|---|---|
+| Runs on | Linux and macOS, x86_64 and arm64 (Raspberry Pi 5 with 64-bit Raspberry Pi OS included) | Windows 10/11, x64 and ARM64, Windows PowerShell 5.1 or PowerShell 7 |
+| Package manager | `brew` (macOS; install it first from brew.sh), `apt`, `dnf` or `pacman`, with `sudo` | `winget` |
+| Installs, when missing | git, Python 3.10+, Node.js 18+, VS Code | Git, Python 3.12, Node.js LTS, VS Code |
+| VS Code | on macOS, and on Linux when a desktop session runs; `--vscode` / `--no-vscode` to choose | unless `-NoVSCode` |
+| After installing | `bootstrap.sh`, then `machine set --dev-dir` | checks Developer Mode, then `bootstrap.ps1 -DevDir -G4Root` |
+
+Each script prints one line per action (`[OK]`, `[SKIP]`, `[RUN]`, `[WOULD]`,
+`[WARN]`, `[FAIL]`), never deletes a file, and leaves alone what exists: an
+existing `~/dotfiles` is not pulled, an existing overlay or `.gitconfig.local`
+is kept. When a step fails, bootstrap is skipped; fix the cause and rerun.
+Exit codes: 0 ok, 1 a step failed, 2 refused. `bash setup.sh --help` and the
+header of `setup.ps1` list every option.
+
+Notes per platform:
+
+- **Raspberry Pi.** The script reads the board model from
+  `/proc/device-tree/model` and prints it. A headless Pi gets no VS Code. A
+  32-bit OS gets a WARN: recent Node.js and VS Code builds need arm64.
+- **Debian, Ubuntu.** Their `nodejs` can be older than 18; the script warns
+  after the install. Install a newer one from nodejs.org or with nvm. VS Code
+  needs Microsoft's apt repo first (Raspberry Pi OS ships it), the script says so.
+- **macOS.** Install Homebrew first. `bootstrap.sh` has never been run on
+  macOS: treat it as untested.
+- **Windows.** winget comes with "App Installer" from the Microsoft Store. New
+  programs reach the current window through a PATH refresh; if one still is not
+  found, open a new PowerShell and rerun. Without Developer Mode (or an admin
+  shell) the real run stops before bootstrap.
 
 ### 1. Prerequisites
 
@@ -285,9 +349,10 @@ overlay and work without it.
 
 ## Another machine of the author
 
-1. Clone both repos: `git clone <dotfiles-url> ~/dotfiles` and
-   `git clone <overlay-url> ~/dotfiles-private`.
-2. Bootstrap (procedure step 5), dry run first. `~/.gitconfig.local` is linked
-   from the overlay.
-3. Check (step 6), then add the optional parts you use on that machine.
-4. Set up HOMEREPO with [`homerepo/SETUP-DEVICE.md`](homerepo/SETUP-DEVICE.md).
+1. Run the setup script with both repos, dry run first:
+   `bash setup.sh --repo <dotfiles-url> --overlay <overlay-url> --dev-dir <path>`
+   (Windows: `setup.ps1 -Repo <dotfiles-url> -Overlay <overlay-url> -DevDir <path> -G4Root <path>`).
+   Or by hand: clone both repos to `~/dotfiles` and `~/dotfiles-private`, then
+   bootstrap (procedure step 5). `~/.gitconfig.local` is linked from the overlay.
+2. Check (step 6), then add the optional parts you use on that machine.
+3. Set up HOMEREPO with [`homerepo/SETUP-DEVICE.md`](homerepo/SETUP-DEVICE.md).

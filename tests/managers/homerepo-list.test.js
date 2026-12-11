@@ -76,3 +76,58 @@ test("list of a ${DEV_DIR} path without DEV_DIR exits 1 with a message", () => {
   assert.equal(r.status, 1);
   assert.match(r.err, /homerepo list: .*DEV_DIR/);
 });
+
+// Pretty output: forced with MANAGER_ASSUME_TTY=1 (stdout is a pipe here), colors off with NO_COLOR.
+const PRETTY = { MANAGER_ASSUME_TTY: "1", NO_COLOR: "1" };
+
+test("pretty list prints a header and aligned columns", () => {
+  const sb = sandbox();
+  const r = run(sb, ["--store", sb.store], PRETTY);
+  assert.equal(r.status, 0, r.err);
+  const d = fwd(sb.dev), w = `${d}/alpha`.length;
+  const pad = (s, n) => s + " ".repeat(n - s.length);
+  assert.deepEqual(r.lines, [
+    `NAME   ${pad("PATH", w)}  ALIASES`,
+    `alpha  ${d}/alpha  a1, a2`,
+    `beta   ${pad(`${d}/beta`, w)}  b`,
+    `gone   ${pad(`${d}/gone`, w)}           (missing)`,
+  ]);
+});
+
+test("pretty list <project> prints labeled fields", () => {
+  const sb = sandbox();
+  const r = run(sb, ["a1", "--store", sb.store], PRETTY);
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(r.lines, ["name:    alpha", `path:    ${fwd(sb.dev)}/alpha`, "aliases: a1, a2"]);
+});
+
+test("pretty list colors the header unless NO_COLOR", () => {
+  const sb = sandbox();
+  const r = run(sb, ["--store", sb.store], { MANAGER_ASSUME_TTY: "1", NO_COLOR: "" });
+  assert.match(r.lines[0], /^\x1b\[1mNAME\x1b\[0m/);
+  assert.match(r.lines[3], /\x1b\[31m\(missing\)\x1b\[0m$/);
+});
+
+test("--plain gives the plain output even on a terminal", () => {
+  const sb = sandbox();
+  const plain = run(sb, ["--store", sb.store]);
+  const forced = run(sb, ["--store", sb.store, "--plain"], PRETTY);
+  assert.deepEqual(forced.lines, plain.lines);
+  assert.deepEqual(run(sb, ["a2", "--store", sb.store, "--plain"], PRETTY).lines, [`${fwd(sb.dev)}/alpha`, "a1", "a2"]);
+});
+
+test("pretty find --list has a header; find <name> stays a bare path", () => {
+  const sb = sandbox();
+  const env = { ...process.env, DEV_DIR: sb.dev, HOME: sb.home, PROJ_HOME: sb.home, PROJ_CACHE_DIR: sb.cache,
+    PROJ_CONFIG: path.join(sb.root, "none.json"), PROJ_HOST: "TestBox", PROJ_USER: "tester",
+    DOTFILES_PRIVATE: path.join(sb.root, "no-overlay"), ...PRETTY };
+  const list = spawnSync(BASH, [HOMEREPO, "find", "--list"], { encoding: "utf8", env });
+  const lines = fwd(list.stdout).split("\n").filter(Boolean);
+  assert.equal(list.status, 0, list.stderr);
+  assert.match(lines[0], /^NAME +PATH$/);
+  assert.match(lines[1], /^alpha +.*\/dev\/alpha$/);
+  const plain = spawnSync(BASH, [HOMEREPO, "find", "--list", "--plain"], { encoding: "utf8", env });
+  assert.match(fwd(plain.stdout).split("\n")[0], /^alpha\t.*\/dev\/alpha$/);
+  const one = spawnSync(BASH, [HOMEREPO, "find", "alpha"], { encoding: "utf8", env });
+  assert.equal(fwd(one.stdout).trim(), `${fwd(sb.dev)}/alpha`);
+});

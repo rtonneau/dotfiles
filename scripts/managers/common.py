@@ -11,6 +11,13 @@
 #   program_argv(p, args) argv running a program with no shell (Windows: npm .cmd shims unwrapped,
 #                         other .cmd/.bat refused when an argument holds a cmd.exe metacharacter)
 #   can_prompt()          True when stdin is a terminal a user can type into
+# Pretty output / Plain output (CONTEXT.md); formatters return strings, the manager prints them:
+#   add_plain(parser)     adds the --plain flag
+#   is_pretty(plain)      True when stdout is a terminal (or MANAGER_ASSUME_TTY=1) and not --plain
+#   paint(text, color)    ANSI color ("bold", "dim", "red", "green", "yellow"); none under NO_COLOR
+#   table(rows, header, pretty)   Plain: cells joined by tabs; Pretty: bold header, aligned columns
+#   fields(pairs)         Pretty labeled fields ("name:  value")
+#   action(verb, rest, pretty)    Plain: f"{verb:<9}{rest}"; Pretty: symbol + colored verb
 # Every stop is a SystemExit with code 2 and one line on stderr.
 from __future__ import annotations
 
@@ -233,3 +240,110 @@ def can_prompt():
         return True
     except (AttributeError, ValueError, OSError):
         return False
+
+
+# ============================================================================
+# Pretty output / Plain output (CONTEXT.md)
+# ============================================================================
+# Formatters return strings; the Manager prints them. Pretty output is for a terminal
+# (stdout is a TTY, or MANAGER_ASSUME_TTY=1 in tests) unless --plain is given; Plain
+# output is the stable, script-friendly text. NO_COLOR drops colors, not the layout.
+_ANSI = {"bold": "1", "dim": "2", "red": "31", "green": "32", "yellow": "33"}
+# verb -> (symbol, ASCII fallback, color)
+_VERBS = {}
+for _names, _sym in (("add link mkdir commit push creating", ("+", "+", "green")),
+                     ("update relink backup", ("~", "~", "yellow")),
+                     ("remove unalias", ("\u2212", "-", "red")),
+                     ("ok", ("\u2713", "v", "dim")),
+                     ("warn missing", ("!", "!", "yellow")),
+                     ("note next would", ("\u00b7", ".", "dim"))):
+    for _n in _names.split():
+        _VERBS[_n] = _sym
+_OTHER_VERB = ("\u00b7", ".", None)
+VERB_WIDTH = 9
+
+
+def add_plain(parser):
+    """Add the standard --plain flag to an argparse parser."""
+    parser.add_argument("--plain", action="store_true",
+                        help="plain output (tab-separated, no color), as when piped")
+
+
+def is_pretty(plain=False, stream=None):
+    """True for Pretty output: not --plain, and the stream is a terminal (or MANAGER_ASSUME_TTY=1)."""
+    if plain:
+        return False
+    if os.environ.get("MANAGER_ASSUME_TTY") == "1":
+        return True
+    stream = sys.stdout if stream is None else stream
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
+def use_color():
+    """Colors are on unless NO_COLOR is set (to anything non-empty)."""
+    return not os.environ.get("NO_COLOR")
+
+
+def paint(text, color, colored=None):
+    """text wrapped in the ANSI code of color ("bold", "dim", "red", ...); unchanged when off."""
+    colored = use_color() if colored is None else colored
+    code = _ANSI.get(color) if color else None
+    return f"\033[{code}m{text}\033[0m" if code and colored and text else text
+
+
+def _can_encode(text, encoding=None):
+    encoding = encoding or getattr(sys.stdout, "encoding", None) or "ascii"
+    try:
+        text.encode(encoding)
+        return True
+    except (UnicodeEncodeError, LookupError):
+        return False
+
+
+def _cell(c):
+    return c if isinstance(c, tuple) else (str(c), None)
+
+
+def table(rows, header=(), pretty=False, colored=None):
+    """Lines of a table. rows: lists of cells; a cell is text or (text, color).
+
+    Plain: each row's cells joined by a tab, no header. Pretty: header in bold, columns padded
+    to the widest cell, two spaces between, no trailing spaces."""
+    rows = [[_cell(c) for c in r] for r in rows]
+    if not pretty:
+        return ["\t".join(t for t, _ in r) for r in rows]
+    head = [(h, "bold") for h in header]
+    all_rows = ([head] if head else []) + rows
+    ncol = max((len(r) for r in all_rows), default=0)
+    widths = [max((len(r[i][0]) for r in all_rows if i < len(r)), default=0) for i in range(ncol)]
+    lines = []
+    for r in all_rows:
+        last = max((i for i, (t, _) in enumerate(r) if t), default=-1)
+        parts = []
+        for i, (t, color) in enumerate(r[:last + 1]):
+            pad = "" if i == last else " " * (widths[i] - len(t))
+            parts.append(paint(t, color, colored) + pad)
+        lines.append("  ".join(parts))
+    return lines
+
+
+def fields(pairs, colored=None):
+    """Pretty labeled fields: 'label:  value', labels padded to the same width and dimmed."""
+    width = max((len(k) for k, _ in pairs), default=0) + 1
+    return [paint(f"{k}:", "dim", colored) + " " * (width - len(k)) + v for k, v in pairs]
+
+
+def action(verb, rest="", pretty=False, colored=None, encoding=None):
+    """One action line. Plain: f"{verb:<9}{rest}" (a verb ending in ':' is followed by one space).
+    Pretty: a symbol and the colored verb, same padding; ASCII symbol if the stream can't encode it."""
+    sep = " " if verb.endswith(":") else " " * max(VERB_WIDTH - len(verb), 1)
+    if not pretty:
+        return f"{verb}{sep}{rest}" if rest else verb
+    sym, ascii_sym, color = _VERBS.get(verb.rstrip(":"), _OTHER_VERB)
+    if not _can_encode(sym, encoding):
+        sym = ascii_sym
+    head = f"{paint(sym, color, colored)} {paint(verb, color, colored)}"
+    return f"{head}{sep}{rest}" if rest else head

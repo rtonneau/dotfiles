@@ -5,6 +5,7 @@ Usage:
   homerepo link [--target DIR] [--host NAME] [--user NAME] [--init] [--dry-run]
   homerepo add [<path>] [--desc TEXT] [--store DIR] [--scan [--yes]] [--no-commit] [--dry-run]
   homerepo find <name> | --list [--refresh]
+  homerepo list [<project>] [--store DIR]
 
 The private overlay: the stores hold per-device data (paths, machine notes), so
 they live in a private repo, not in this public one (docs/adr/0008). Its root is
@@ -61,6 +62,14 @@ Aliases are the rows of the Aliases table (| Alias | Project |) of the same stor
 ~/... . An alias target is a path if it starts with ~, ${DEV_DIR}, / or a drive
 letter; otherwise it is a project name (or parent/name), resolved against the
 repos above (never through another alias).
+
+homerepo list: show this device's HOMEREPO table with its aliases (the rows of the
+Aliases table that resolve to the same folder).
+  homerepo list              one line per table row: name, path, aliases joined by ","
+                             (tab-separated; "(missing)" ends a row whose folder is gone)
+  homerepo list <project>    a name, alias, parent/name or path: its path, then one alias per line
+Without the overlay or a table, list prints nothing (exit 0). An unknown or ambiguous
+project exits 1 with find's message. --store DIR reads another store folder.
 
 Test hooks: DOTFILES_PRIVATE (the overlay root; also a real setting), HOMEREPO_REPO
 (the dotfiles repo whose scripts/shared/ is used), PROJ_CONFIG (overrides file), PROJ_CACHE_DIR, PROJ_HOST, PROJ_USER,
@@ -233,7 +242,8 @@ _IS_PATH = re.compile(r"^(~$|~[/\\]|\$\{DEV_DIR\}|[/\\]|[A-Za-z]:[/\\])")
 class Finder:
     """The projects homerepo find knows about: scan of DEV_DIR, HOMEREPO table, overrides."""
 
-    def __init__(self, refresh=False):
+    def __init__(self, refresh=False, store_agents=None):
+        self.store_agents = store_agents
         dev = os.environ.get("DEV_DIR", "")
         # DEV_DIR is optional: without it nothing is scanned, and ${DEV_DIR}/... entries are skipped.
         self.dev_dir = _strip(os.path.abspath(dev)) if dev else None
@@ -318,7 +328,7 @@ class Finder:
     def _store_lines(self):
         """Lines of the store AGENTS.md (PROJ_STORE, else this host's); [] when there is none."""
         # Without the overlay (or without this host's store in it) the tables are skipped silently.
-        store = os.environ.get("PROJ_STORE") or os.path.join(store_path(self.host), "AGENTS.md")
+        store = self.store_agents or os.environ.get("PROJ_STORE") or os.path.join(store_path(self.host), "AGENTS.md")
         if not os.path.isfile(store):
             return []
         with open(store, encoding="utf-8") as f:
@@ -409,6 +419,36 @@ def cmd_find(args):
     if not args.name:
         raise HomerepoError("usage: homerepo find <name> | --list [--refresh]")
     say(find_project(args.name, args.refresh))
+    return 0
+
+
+# ============================================================================
+# homerepo list
+# ============================================================================
+def cmd_list(args):
+    finder = Finder(store_agents=os.path.join(args.store, "AGENTS.md") if args.store else None)
+
+    def aliases_of(path):
+        return [n for n, p, err in finder.aliases if not err and same_path(p, _strip(path))]
+
+    if args.project:
+        # shortcut: a path is not checked against the table; any folder path is accepted.
+        path = native(finder._expand(args.project)) if _IS_PATH.match(args.project) or args.project.startswith(".") \
+            else finder.resolve(args.project)
+        say(path)
+        for alias in aliases_of(path):
+            say(alias)
+        return 0
+    lines = finder._store_lines()
+    header = table_index(lines)
+    if header < 0:
+        return 0
+    for _, cell in table_cells(lines, header):
+        p = finder._expand(cell) if cell else None
+        if not p:
+            continue
+        row = f"{os.path.basename(p)}\t{native(p)}\t{','.join(aliases_of(p))}"
+        say(row if os.path.exists(p) else f"{row}\t(missing)")
     return 0
 
 
@@ -799,7 +839,7 @@ def build_parser():
     raw = argparse.RawDescriptionHelpFormatter
     parser = argparse.ArgumentParser(allow_abbrev=False, prog="homerepo", formatter_class=raw,
                                      description="HOMEREPO, the per-device router of all projects.")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{setup,link,add,find}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{setup,link,add,find,list}")
 
     setup = sub.add_parser("setup", allow_abbrev=False, formatter_class=raw,
         help="make this device ready for HOMEREPO",
@@ -856,6 +896,17 @@ def build_parser():
     find.add_argument("--list", action="store_true", help="print every project name and path (tab-separated)")
     find.add_argument("--refresh", action="store_true", help="rescan $DEV_DIR before answering")
     find.set_defaults(func=cmd_find)
+
+    list_p = sub.add_parser("list", allow_abbrev=False, formatter_class=raw,
+        help="show this device's HOMEREPO table with its aliases",
+        description="Prints one tab-separated line per row of this device's HOMEREPO table: name, path and\n"
+                    "the aliases that resolve to it joined by ','; a row whose folder is gone ends with\n"
+                    "(missing). With a project (name, alias, parent/name or path): its path, then one\n"
+                    "alias per line.",
+        epilog="examples:\n  homerepo list\n  homerepo list dotfiles")
+    list_p.add_argument("project", nargs="?", help="name, alias, parent/name or path")
+    list_p.add_argument("--store", help="store folder (default: <overlay>/homerepo/<hostname>-<user>)")
+    list_p.set_defaults(func=cmd_list)
     return parser
 
 

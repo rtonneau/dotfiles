@@ -60,6 +60,30 @@
       "detail": {
         "tickets": 3
       }
+    },
+    {
+      "at": "2026-12-11T12:49:48.717Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-output-helper.md",
+        "03-implement/01-output-helper/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-output-helper"
+      }
+    },
+    {
+      "at": "2026-12-11T12:50:54.852Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-output-helper/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-output-helper",
+        "commit": "ba91e99"
+      }
     }
   ],
   "start_commit": "9065f5c625955e9b6c3ba383d85f06621c98baed",
@@ -69,5 +93,6 @@
     "base_branch": "main",
     "branch_created_at": "2026-12-11T12:49:40.369Z",
     "pr_url": null
-  }
+  },
+  "ship_mode": "inline"
 }

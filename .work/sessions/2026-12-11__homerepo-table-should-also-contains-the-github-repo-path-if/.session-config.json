@@ -59,6 +59,30 @@
       "detail": {
         "tickets": 2
       }
+    },
+    {
+      "at": "2026-12-11T18:41:38.519Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-github-column-in-table.md",
+        "03-implement/01-github-column-in-table/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-github-column-in-table"
+      }
+    },
+    {
+      "at": "2026-12-11T18:48:09.417Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-github-column-in-table/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-github-column-in-table",
+        "commit": "83cbfe7"
+      }
     }
   ],
   "current_phase": "ship",
@@ -67,5 +91,6 @@
     "base_branch": "main",
     "branch_created_at": "2026-12-11T18:41:35.735Z",
     "pr_url": null
-  }
+  },
+  "ship_mode": "inline"
 }

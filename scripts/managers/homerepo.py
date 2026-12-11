@@ -136,6 +136,11 @@ def say(text=""):
     print(text, flush=True)
 
 
+def act(verb, rest=""):
+    """One action line: Plain f"{verb:<9}{rest}" (today's text), Pretty with a symbol and color."""
+    say(common.action(verb, rest, PRETTY))
+
+
 def _real(path):
     """Absolute path; symlinks resolved on POSIX (like `pwd -P`), kept on Windows."""
     return os.path.abspath(path) if IS_WIN else os.path.realpath(path)
@@ -577,12 +582,12 @@ def link(target, host, user, init, dry_run):
     target = target or default_target()
 
     def would(text):
-        say(f"would: {text}")
+        act("would:", text)
 
     if not os.path.isdir(store):
         if not init:
             raise HomerepoError(f"no store at {store} (use --init to create it)")
-        say(f"creating store {store}")
+        act("creating", f"store {store}")
         if dry_run:
             would(f"mkdir -p {store}")
         else:
@@ -603,10 +608,10 @@ def link(target, host, user, init, dry_run):
             raise HomerepoError(f"missing {src}")
         current = _link_target(dst)
         if current is not None and same_path(current, src):
-            say(f"ok       {dst}")
+            act("ok", dst)
             continue
         if current is not None and any(starts_path(current, pre) for pre in homerepo_prefixes):
-            say(f"relink   {dst} (was {current})")
+            act("relink", f"{dst} (was {current})")
             if dry_run:
                 would(f"rm {dst}")
             else:
@@ -617,12 +622,12 @@ def link(target, host, user, init, dry_run):
             while os.path.lexists(bak):
                 bak = f"{dst}.bak.{time.strftime('%Y%m%dT%H%M%S')}-{n}"
                 n += 1
-            say(f"backup   {dst} -> {bak}")
+            act("backup", f"{dst} -> {bak}")
             if dry_run:
                 would(f"mv {dst} {bak}")
             else:
                 shutil.move(dst, bak)
-        say(f"link     {dst} -> {src}")
+        act("link", f"{dst} -> {src}")
         if dry_run:
             would(f"ln -s {src} {dst}")
         else:
@@ -641,10 +646,10 @@ def cmd_setup(args):
     require_overlay()
     folder = args.folder
     if not os.path.isdir(folder):
-        say(f"mkdir    {folder}")
+        act("mkdir", folder)
         if args.dry_run:
-            say(f"would: mkdir -p {folder}")
-            say(f"would: homerepo link --init --target {folder}")
+            act("would:", f"mkdir -p {folder}")
+            act("would:", f"homerepo link --init --target {folder}")
             return 0
         os.makedirs(folder, exist_ok=True)
     link(folder, args.host, args.user, True, args.dry_run)
@@ -747,13 +752,13 @@ class Adder:
         n = self.find_row(abs_path)
         if n >= 0:
             if not over:
-                say(f"ok       {port}")
+                act("ok", port)
                 return
             over = over.replace("|", "")
-            say(f"update   {port}")
+            act("update", port)
             self.done.append(f"update {port}")
             if self.dry_run:
-                say(f"would: set description of row {n + 1} to: {over}")
+                act("would:", f"set description of row {n + 1} to: {over}")
                 return
             c = self.lines[n].split("|")
             self.lines[n] = "|" + c[1] + "| " + over + " |" + (c[3] if len(c) > 3 else "") + "|"
@@ -763,7 +768,7 @@ class Adder:
         d = d or self.describe(abs_path)
         if not d:
             d = "TODO: describe"
-            say(f"note     no description found for {port}; edit the row")
+            act("note", f"no description found for {port}; edit the row")
         if os.path.isfile(os.path.join(abs_path, "AGENTS.md")):
             instr = f"`{port}/AGENTS.md`"
         elif os.path.isfile(os.path.join(abs_path, "CLAUDE.md")):
@@ -771,10 +776,10 @@ class Adder:
         else:
             instr = "none"
         row = f"| `{port}` | {d} | {instr} |"
-        say(f"add      {port}")
+        act("add", port)
         self.done.append(f"add {port}")
         if self.dry_run:
-            say(f"would: append {row}")
+            act("would:", f"append {row}")
             return
         self.lines.insert(table_end(self.lines, self.header), row)
         self.changed = True
@@ -795,12 +800,12 @@ class Adder:
             if yes:
                 self.register(abs_path, "")
             else:
-                say(f"missing  {self.portable(abs_path)}  {self.describe(abs_path) or 'TODO: describe'}")
+                act("missing", f"{self.portable(abs_path)}  {self.describe(abs_path) or 'TODO: describe'}")
         if not yes:
             if missing == 0:
-                say("scan: every known project is in the table")
+                act("scan:", "every known project is in the table")
             else:
-                say(f"scan: {missing} project(s) not in the table; rerun with --yes to add them")
+                act("scan:", f"{missing} project(s) not in the table; rerun with --yes to add them")
 
     def save(self):
         if self.changed:
@@ -828,7 +833,7 @@ class Adder:
         store = self.store
         if not commit:
             if self.changed:
-                say(f"next     commit {store}")
+                act("next", f"commit {store}")
             return 0
 
         def git(*args, capture=True):
@@ -837,30 +842,30 @@ class Adder:
                                   stderr=subprocess.DEVNULL if capture else None)
 
         if git("rev-parse", "--show-toplevel").returncode != 0:
-            say(f"note     {store} is not in a git repo; not committed")
+            act("note", f"{store} is not in a git repo; not committed")
             return 0
         if self.dry_run:
-            say(f"would: commit {msg}")
-            say("would: push")
+            act("would:", f"commit {msg}")
+            act("would:", "push")
             return 0
         if git("add", "--", "AGENTS.md", capture=False).returncode != 0:
             raise HomerepoError("git add failed; the table is changed but not committed")
         if not git("status", "--porcelain", "--", "AGENTS.md").stdout.strip():
-            say("note     nothing to commit")
+            act("note", "nothing to commit")
             return 0
         msg_args = ["-m", msg] + (["-m", body] if body else [])
         if git("commit", "-q", *msg_args, "--", "AGENTS.md", capture=False).returncode != 0:
             raise HomerepoError("git commit failed; the table is changed but not committed")
-        say(f"commit   {msg}")
+        act("commit", msg)
         r = git("symbolic-ref", "-q", "--short", "HEAD")
         branch = r.stdout.strip()
         if r.returncode != 0 or not branch:
-            say("note     detached HEAD; not pushed")
+            act("note", "detached HEAD; not pushed")
             return 0
         if git("push", "-q", capture=False).returncode == 0:
-            say(f"push     {branch}")
+            act("push", branch)
             return 0
-        say("next     git push")
+        act("next", "git push")
         return 1
 
 
@@ -896,12 +901,12 @@ class Editor(Adder):
         if not os.path.isdir(path):
             raise HomerepoError(f"alias '{alias}' -> '{target}': {native(path)} is not a folder")
         if self.finder.lookup(alias):
-            say(f"warn     alias '{alias}' has the same name as a project")
+            act("warn", f"alias '{alias}' has the same name as a project")
         old = self.alias_row(alias)
         if old >= 0 and self.lines[old].split("|")[2].strip().replace("`", "") == target:
-            say(f"ok       alias {alias} -> {target}")
+            act("ok", f"alias {alias} -> {target}")
             return
-        say(f"{'update   ' if old >= 0 else 'add      '}alias {alias} -> {target}")
+        act("update" if old >= 0 else "add", f"alias {alias} -> {target}")
         self.msg = f"chore(homerepo): alias {alias} -> {target} in {self.name}"
         self.changed = not self.dry_run
         row = f"| {alias} | `{target}` |"
@@ -922,7 +927,7 @@ class Editor(Adder):
         rows = [i for i, cell in table_cells(self.lines, header) if same_path(cell, alias)] if header >= 0 else []
         if not rows:
             raise HomerepoError(f"no alias '{alias}' in {self.agents}")
-        say(f"unalias  {alias}")
+        act("unalias", alias)
         self.msg = f"chore(homerepo): unalias {alias} in {self.name}"
         self.changed = not self.dry_run
         for i in reversed(rows):
@@ -954,9 +959,9 @@ class Editor(Adder):
         header = table_index(self.lines, ALIAS_HEADER)
         names = [n for n, p, err in finder.aliases if not err and same_path(p, path)]
         gone = [(i, a) for i, a in table_cells(self.lines, header) if any(same_path(a, n) for n in names)] if header >= 0 else []
-        say(f"remove   {cell}")
+        act("remove", cell)
         for _, a in gone:
-            say(f"unalias  {a}")
+            act("unalias", a)
         self.msg = f"chore(homerepo): remove {cell} from {self.name}"
         self.body = "\n".join(f"- unalias {a}" for _, a in gone)
         self.changed = not self.dry_run

@@ -258,3 +258,29 @@ test("without --store the overlay is required, and the store is the overlay's", 
   assert.equal(r.status, 0, r.stderr);
   assert.match(fs.readFileSync(path.join(store, "AGENTS.md"), "utf8"), /\| al \| `beta` \|/);
 });
+
+// Pretty output: forced with MANAGER_ASSUME_TTY=1 (stdout is a pipe here), colors off with NO_COLOR.
+const PRETTY = { MANAGER_ASSUME_TTY: "1", NO_COLOR: "1" };
+
+test("pretty action lines get a symbol before the same padded verb", () => {
+  const s = sandbox(HEAD + PROJECTS + ALIASES + TAIL);
+  let r = run(s, ["alias", "al", "beta", "--no-commit"], PRETTY);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.split("\n")[0], "+ add      alias al -> beta");
+  assert.match(r.stdout, /\n\u00b7 next     commit /);
+  r = run(s, ["alias", "al", "alpha", "--no-commit"], PRETTY);
+  assert.equal(r.stdout.split("\n")[0], "~ update   alias al -> alpha");
+  r = run(s, ["alias", "al", "alpha", "--no-commit"], PRETTY);
+  assert.equal(r.stdout.split("\n")[0], "\u2713 ok       alias al -> alpha");
+  r = run(s, ["remove", "alpha", "--no-commit", "--dry-run"], PRETTY);
+  assert.equal(r.stdout.split("\n")[0], "\u2212 remove   ${DEV_DIR}/alpha");
+  assert.match(r.stdout, /\n\u2212 unalias  a1\n/);
+});
+
+test("pretty action lines are colored unless NO_COLOR, and --plain gives today's text", () => {
+  const s = sandbox(HEAD + PROJECTS + ALIASES + TAIL);
+  let r = run(s, ["unalias", "b", "--no-commit", "--dry-run"], { MANAGER_ASSUME_TTY: "1", NO_COLOR: "" });
+  assert.equal(r.stdout, "\x1b[31m\u2212\x1b[0m \x1b[31munalias\x1b[0m  b\n");
+  r = run(s, ["unalias", "b", "--no-commit", "--dry-run", "--plain"], PRETTY);
+  assert.equal(r.stdout, "unalias  b\n");
+});

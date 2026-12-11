@@ -85,3 +85,29 @@ def test_skeleton_has_an_empty_aliases_table():
     lines = homerepo.skeleton("u", "h").splitlines()
     assert homerepo.table_index(lines, homerepo.ALIAS_HEADER) > homerepo.table_index(lines)
     assert homerepo.alias_rows(lines) == []
+
+
+def _origin(monkeypatch, url, code=0):
+    class R:
+        returncode = code
+        stdout = url + "\n"
+    monkeypatch.setattr(homerepo.subprocess, "run", lambda *a, **k: R())
+
+
+def test_github_url_normalizes_https_ssh_and_dot_git(monkeypatch):
+    for remote in ("https://github.com/own/repo.git", "git@github.com:own/repo.git",
+                   "ssh://git@github.com/own/repo", "https://tok@github.com/own/repo/"):
+        _origin(monkeypatch, remote)
+        assert homerepo.github_url("x") == "https://github.com/own/repo"
+
+
+def test_github_url_is_empty_for_other_hosts_and_failures(monkeypatch):
+    _origin(monkeypatch, "https://gitlab.com/own/repo.git")
+    assert homerepo.github_url("x") == ""
+    _origin(monkeypatch, "", code=2)
+    assert homerepo.github_url("x") == ""
+
+
+def test_with_github_sets_the_fourth_cell_and_keeps_the_others():
+    assert homerepo.with_github("| `~/a` | d | none |", "U") == "| `~/a` | d | none | U |"
+    assert homerepo.with_github("| `~/a` | d | none | old |", "") == "| `~/a` | d | none | |"

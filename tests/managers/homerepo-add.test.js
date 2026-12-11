@@ -10,8 +10,9 @@ const { BASH, BIN_DIR, tmpdir, cleanup } = require("./helpers");
 
 const HOMEREPO = path.join(BIN_DIR, "homerepo");
 const fwd = (p) => p.replace(/\\/g, "/");
-const HEADER = "| Path | What it is | Instructions |\n| --- | --- | --- |\n";
-const HAND = "| `~/hand` | Hand written row | `~/hand/AGENTS.md` |\n";
+const HEADER3 = "| Path | What it is | Instructions |\n| --- | --- | --- |\n";
+const HEADER = "| Path | What it is | Instructions | GitHub |\n| --- | --- | --- | --- |\n";
+const HAND = "| `~/hand` | Hand written row | `~/hand/AGENTS.md` | |\n";
 test.after(cleanup);
 
 function setup({ table = HEADER + HAND + "\nAdd a row.\n" } = {}) {
@@ -48,7 +49,7 @@ test("adds a row for the current directory, after the last row", () => {
   const r = run(s, p);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /add\s+~\/alpha/);
-  assert.match(text(s), /\| `~\/hand` .*\n\| `~\/alpha` \| Alpha does things\. \| `~\/alpha\/AGENTS\.md` \|\n\nAdd a row\./);
+  assert.match(text(s), /\| `~\/hand` .*\n\| `~\/alpha` \| Alpha does things\. \| `~\/alpha\/AGENTS\.md` \| \|\n\nAdd a row\./);
 });
 
 test("a second run is ok and adds no duplicate", () => {
@@ -104,7 +105,7 @@ test("works when the table is the last block and the file has no trailing newlin
   const s = setup({ table: HEADER + HAND.trimEnd() });
   const p = project(s, "alpha", {});
   assert.equal(run(s, p, "--desc", "D").status, 0, "");
-  assert.match(text(s), /hand` .*\n\| `~\/alpha` \| D \| none \|\n$/);
+  assert.match(text(s), /hand` .*\n\| `~\/alpha` \| D \| none \| \|\n$/);
 });
 
 test("missing store, missing table header and a non-directory fail without writing", () => {
@@ -319,4 +320,58 @@ test("missing overlay: exit 1 naming the path and how to create it, nothing writ
   assert.match(r.stderr, /git clone <url> /);
   assert.match(r.stderr, /git init /);
   assert.ok(!fs.existsSync(gone));
+});
+
+
+// GitHub column: the URL comes from the folder's origin remote; an old 3-column table is upgraded.
+function repoWith(s, name, remote) {
+  const p = project(s, name, { "AGENTS.md": "# A\n\nText.\n" });
+  git(p, "init", "-q");
+  if (remote) git(p, "remote", "add", "origin", remote);
+  return p;
+}
+
+test("a new row gets the GitHub URL of origin (https, ssh and .git forms); other hosts stay empty", () => {
+  const s = setup();
+  for (const [name, remote] of [["h", "https://github.com/own/h.git"], ["g", "git@github.com:own/g.git"],
+                                ["o", "https://gitlab.com/own/o.git"], ["n", ""]]) {
+    assert.equal(run(s, repoWith(s, name, remote)).status, 0);
+  }
+  assert.match(text(s), /`~\/h` .* \| https:\/\/github\.com\/own\/h \|\n/);
+  assert.match(text(s), /`~\/g` .* \| https:\/\/github\.com\/own\/g \|\n/);
+  assert.match(text(s), /`~\/o` .* \| \|\n/);
+  assert.match(text(s), /`~\/n` .* \| \|\n/);
+});
+
+test("an existing row's GitHub cell is refreshed, and its description is kept", () => {
+  const s = setup();
+  const p = repoWith(s, "alpha", "");
+  assert.equal(run(s, p, "--desc", "Keep me").status, 0);
+  git(p, "remote", "add", "origin", "https://github.com/own/alpha");
+  const r = run(s, p);
+  assert.match(r.stdout, /update\s+~\/alpha github/);
+  assert.match(text(s), /`~\/alpha` \| Keep me \| `~\/alpha\/AGENTS\.md` \| https:\/\/github\.com\/own\/alpha \|\n/);
+  assert.equal(run(s, p, "--desc", "New text").status, 0);
+  assert.match(text(s), /`~\/alpha` \| New text \| `~\/alpha\/AGENTS\.md` \| https:\/\/github\.com\/own\/alpha \|\n/);
+});
+
+test("an old 3-column table is upgraded on the first write and rows with a folder are backfilled", () => {
+  const s = setup({ table: HEADER3 + "| `~/old` | Old | none |\n| `~/gone` | Gone | none |\n\nAfter.\n" });
+  repoWith(s, "old", "git@github.com:own/old.git");
+  const p = repoWith(s, "alpha", "");
+  const r = run(s, p);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /upgrade\s+projects table: add GitHub column/);
+  assert.equal(text(s), "# HOMEREPO\n\n## Projects\n\n" + HEADER +
+    "| `~/old` | Old | none | https://github.com/own/old |\n| `~/gone` | Gone | none | |\n" +
+    "| `~/alpha` | Text. | `~/alpha/AGENTS.md` | |\n\nAfter.\n");
+  assert.doesNotMatch(run(s, p).stdout, /upgrade/);
+});
+
+test("--dry-run announces the upgrade and writes nothing", () => {
+  const s = setup({ table: HEADER3 + "| `~/hand` | Hand written row | `~/hand/AGENTS.md` |\n\nAdd a row.\n" });
+  const before = text(s);
+  const r = run(s, repoWith(s, "alpha", ""), "--dry-run");
+  assert.match(r.stdout, /upgrade\s+projects table/);
+  assert.equal(text(s), before);
 });

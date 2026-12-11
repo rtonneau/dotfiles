@@ -83,7 +83,7 @@ Aliases are the rows of a second table in the same `AGENTS.md`, headed
 `| Alias | Project |`; the project is a name, `parent/name` or a path.
 
 ```sh
-homerepo list                          # one row per project: name, path, aliases (a row whose folder is gone ends with "(missing)")
+homerepo list                          # one row per project: name, path, aliases, GitHub URL (a row whose folder is gone ends with "(missing)")
 homerepo list gps                      # a name, alias, parent/name or path: its name, path and aliases
 homerepo list --plain                  # tab-separated, as when piped (for scripts)
 homerepo alias gps grill-plan-ship     # add an alias, or change the target of an existing one
@@ -100,10 +100,15 @@ the folder itself is not touched. `alias`, `unalias` and `remove` print one line
 action, take `--store`, `--no-commit` and `--dry-run`, and commit and push like `add`
 (`chore(homerepo): alias <a> -> <t> in <store>`, `unalias <a> in <store>`, `remove <path> from <store>`).
 
+The projects table has a `GitHub` column: the full URL of the folder'"'"'s `origin` remote
+(`https://github.com/owner/repo`), empty when there is none or it is not on github.com.
+`homerepo add` fills it. A store with the old three-column header keeps working; the first
+`add`, `alias`, `unalias` or `remove` on it adds the column and fills it for every row whose folder exists.
+
 Every `homerepo` command prints Pretty output on a terminal: aligned columns with a
 header, labeled fields and colored action verbs with a symbol (`NO_COLOR` turns the
 colors off). Piped, or with `--plain`, it prints Plain output, the stable text for
-scripts: `homerepo list` gives tab-separated `name`, `path` and aliases joined by `,`,
+scripts: `homerepo list` gives tab-separated `name`, `path`, aliases joined by `,` and the GitHub URL (empty if none),
 `homerepo list <project>` its path then one alias per line, `homerepo find --list`
 tab-separated `name` and `path`. `homerepo find <name>` always prints only the path.
 Only the two tables change; the rest of the file is kept as it is.

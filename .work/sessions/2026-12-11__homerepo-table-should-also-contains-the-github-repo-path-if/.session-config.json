@@ -1,0 +1,71 @@
+{
+  "session_id": "2026-12-11__homerepo-table-should-also-contains-the-github-repo-path-if",
+  "feature_name": "homerepo table should also contains the github repo path if existing",
+  "scratch_dir": ".scratch/tests/2026-12-11__homerepo-table-should-also-contains-the-github-repo-path-if",
+  "created_at": "2026-12-11T18:39:57.421Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-11T18:39:57.421Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T18:41:09.088Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2026-12-11T18:41:18.842Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T18:41:20.441Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T18:41:35.735Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/homerepo-github-column",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-11T18:41:35.755Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-github-column-in-table.md",
+        "02-plan/tickets/02-list-github-and-docs.md"
+      ],
+      "detail": {
+        "tickets": 2
+      }
+    }
+  ],
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/homerepo-github-column",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-11T18:41:35.735Z",
+    "pr_url": null
+  }
+}

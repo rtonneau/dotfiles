@@ -13,21 +13,30 @@ const fwd = (p) => p.replace(/\\/g, "/");
 test.after(cleanup);
 
 // <root>/dev/{A/alpha, B/alpha, B/deep/x/beta, skip/gamma, alpha/inner(nested)}, <root>/<home dir>/extra
-function sandbox(config = {}) {
+// `aliases` ({alias: target}) become rows of the Aliases table of the sandbox store (PROJ_STORE).
+function sandbox({ aliases = {}, ...config } = {}) {
   const root = tmpdir("proj-find-");
   const dev = path.join(root, "dev"), home = path.join(root, "home");
   for (const r of ["A/alpha", "B/alpha", "B/deep/x/beta", "skip/gamma", "A/alpha/sub/inner", "home-unused"])
     fs.mkdirSync(path.join(dev, r, ".git"), { recursive: true });
   fs.mkdirSync(path.join(home, "extra", ".git"), { recursive: true });
   const cfg = path.join(root, "projects.json");
-  fs.writeFileSync(cfg, JSON.stringify({ depth: 4, extra: ["~/extra"], aliases: {}, ignore: ["skip"], ...config }));
-  return { root, dev, home, cfg, cache: path.join(root, "cache") };
+  fs.writeFileSync(cfg, JSON.stringify({ depth: 4, extra: ["~/extra"], ignore: ["skip"], ...config }));
+  const store = path.join(root, "store.md");
+  writeAliases(store, aliases);
+  return { root, dev, home, cfg, store, cache: path.join(root, "cache") };
+}
+
+const ALIAS_TABLE = "| Alias | Project |\n| --- | --- |\n";
+function writeAliases(store, aliases, head = "") {
+  fs.writeFileSync(store, head + "## Aliases\n\n" + ALIAS_TABLE
+    + Object.entries(aliases).map(([a, t]) => `| ${a} | \`${t}\` |\n`).join(""));
 }
 
 // HOME and PROJ_HOME both point at the sandbox home (Windows ignores HOME for ~).
 function env(sb, extra = {}) {
   return { ...process.env, DEV_DIR: sb.dev, HOME: sb.home, PROJ_HOME: sb.home, PROJ_CONFIG: sb.cfg, PROJ_CACHE_DIR: sb.cache,
-    PROJ_HOST: "TestBox", PROJ_USER: "tester", PROJ_STORE: path.join(sb.root, "no-store.md"), ...extra };
+    PROJ_HOST: "TestBox", PROJ_USER: "tester", PROJ_STORE: sb.store, ...extra };
 }
 
 function run(sb, args, extra = {}) {
@@ -73,9 +82,9 @@ test("alias to a project name or parent/name resolves through the repos", () => 
 });
 
 test("alias to a path still works (~ and absolute)", () => {
-  const sb = sandbox({ aliases: { h: "~/extra" } });
+  const sb = sandbox();
   const abs = fwd(path.join(sb.dev, "A/alpha"));
-  fs.writeFileSync(sb.cfg, JSON.stringify({ depth: 4, extra: [], ignore: ["skip"], aliases: { h: "~/extra", abs } }));
+  writeAliases(sb.store, { h: "~/extra", abs });
   assert.equal(run(sb, ["h"]).out, fwd(path.join(sb.home, "extra")));
   assert.equal(run(sb, ["abs"]).out, abs);
 });
@@ -99,6 +108,14 @@ test("--list shows resolved aliases and skips unresolved ones", () => {
   const lines = r.out.split(/\r?\n/);
   assert.ok(lines.includes(`b\t${fwd(path.join(sb.dev, "B/deep/x/beta"))}`));
   assert.ok(!lines.some((l) => l.startsWith("nope\t")));
+});
+
+test("an aliases key in PROJ_CONFIG is ignored", () => {
+  const sb = sandbox({ aliases: { store: "beta" } });
+  fs.writeFileSync(sb.cfg, JSON.stringify({ depth: 4, extra: ["~/extra"], ignore: ["skip"], aliases: { cfg: "beta" } }));
+  assert.equal(run(sb, ["cfg"]).status, 1);
+  assert.equal(run(sb, ["store"]).out, fwd(path.join(sb.dev, "B/deep/x/beta")));
+  assert.ok(!run(sb, ["--list"]).out.split(/\r?\n/).some((l) => l.startsWith("cfg\t")));
 });
 
 test("ignored folders and nested repos are not projects; unknown fails", () => {
@@ -151,8 +168,8 @@ test("the table is found in homerepo/<host>-<user>/ of the overlay (DOTFILES_PRI
   assert.equal(fwd(r.stdout.trim()), fwd(path.join(sb.home, "viastore")));
 });
 
-test("missing overlay: the table is skipped silently; the DEV_DIR scan and projects.json still answer", () => {
-  const sb = sandbox({ aliases: { al: "A/alpha" } });
+test("missing overlay: the table is skipped silently; the DEV_DIR scan and projects.json still answer (no store, so no aliases)", () => {
+  const sb = sandbox();
   const e = env(sb, { DOTFILES_PRIVATE: path.join(sb.root, "no-overlay") });
   delete e.PROJ_STORE;
   const find = (...args) => spawnSync(BASH, [HOMEREPO, "find", ...args], { encoding: "utf8", env: e });
@@ -163,18 +180,16 @@ test("missing overlay: the table is skipped silently; the DEV_DIR scan and proje
   const extra = find("extra");   // the "extra" folder of projects.json
   assert.equal(extra.status, 0, extra.stderr);
   assert.equal(fwd(extra.stdout.trim()), fwd(path.join(sb.home, "extra")));
-  const alias = find("al");   // an alias of projects.json
-  assert.equal(alias.status, 0, alias.stderr);
-  assert.equal(fwd(alias.stdout.trim()), fwd(path.join(sb.dev, "A/alpha")));
   assert.equal(find("--list").status, 0);
   assert.ok(!fs.existsSync(path.join(sb.root, "no-overlay")));
 });
 
 test("unset DEV_DIR: no scan, no cache; extra, aliases and the table still resolve", () => {
-  const sb = sandbox({ aliases: { x: "${DEV_DIR}/A/alpha", e: "~/extra" } });
+  const sb = sandbox();
   fs.mkdirSync(path.join(sb.home, "tbl"), { recursive: true });
   const store = path.join(sb.root, "AGENTS.md");
-  fs.writeFileSync(store, TABLE + "| `~/tbl` | d | none |\n| `${DEV_DIR}/A/alpha` | d | none |\n");
+  writeAliases(store, { x: "${DEV_DIR}/A/alpha", e: "~/extra" },
+    TABLE + "| `~/tbl` | d | none |\n| `${DEV_DIR}/A/alpha` | d | none |\n\n");
   const env = { DEV_DIR: "", PROJ_STORE: store };
   assert.equal(run(sb, ["tbl"], env).out, fwd(path.join(sb.home, "tbl")));
   assert.equal(run(sb, ["extra"], env).status, 0);

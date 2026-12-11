@@ -5,11 +5,15 @@ Usage:
   homerepo link [--target DIR] [--host NAME] [--user NAME] [--init] [--dry-run]
   homerepo add [<path>] [--desc TEXT] [--store DIR] [--scan [--yes]] [--no-commit] [--dry-run]
   homerepo find <name> | --list [--refresh]
+  homerepo list [<project>] [--store DIR]
+  homerepo alias <alias> <target> [--store DIR] [--no-commit] [--dry-run]
+  homerepo unalias <alias> [--store DIR] [--no-commit] [--dry-run]
+  homerepo remove <project> [--store DIR] [--no-commit] [--dry-run]
 
 The private overlay: the stores hold per-device data (paths, machine notes), so
 they live in a private repo, not in this public one (docs/adr/0008). Its root is
 $DOTFILES_PRIVATE, else ~/dotfiles-private; the stores are in its homerepo/
-folder. setup, link and add never create the overlay: when it is missing they exit
+folder. setup, link, add, alias, unalias and remove never create the overlay: when it is missing they exit
 1 with a message naming the path and how to make it (git clone <url> <path>, or
 git init <path>). find does not need it: without it the HOMEREPO table is skipped
 and find answers from the DEV_DIR scan and scripts/shared/projects.json.
@@ -55,12 +59,34 @@ and the PowerShell profile; ported from proj-find).
 Projects are the git repos under $DEV_DIR (down to "depth" levels, not
 descending into a repo; no scan when DEV_DIR is unset), the rows of this host's
 HOMEREPO table (<overlay>/homerepo/<hostname>-<user>/AGENTS.md, written by homerepo add),
-plus the "extra" folders and "aliases" of scripts/shared/projects.json (Project
-overrides). The scan is kept in scripts/shared/projects/<hostname>.json
+plus the "extra" folders of scripts/shared/projects.json (Project overrides).
+Aliases are the rows of the Aliases table (| Alias | Project |) of the same store AGENTS.md. The scan is kept in scripts/shared/projects/<hostname>.json
 (Project cache), one file per machine, with paths written as ${DEV_DIR}/... or
-~/... . An alias value is a path if it starts with ~, ${DEV_DIR}, / or a drive
+~/... . An alias target is a path if it starts with ~, ${DEV_DIR}, / or a drive
 letter; otherwise it is a project name (or parent/name), resolved against the
 repos above (never through another alias).
+
+homerepo list: show this device's HOMEREPO table with its aliases (the rows of the
+Aliases table that resolve to the same folder).
+  homerepo list              one line per table row: name, path, aliases joined by ","
+                             (tab-separated; "(missing)" ends a row whose folder is gone)
+  homerepo list <project>    a name, alias, parent/name or path: its path, then one alias per line
+Without the overlay or a table, list prints nothing (exit 0). An unknown or ambiguous
+project exits 1 with find's message. --store DIR reads another store folder.
+
+homerepo alias: add a row to the Aliases table (| Alias | Project |) of the store AGENTS.md, or
+update the target of an existing alias; the table is created after the projects table when
+missing. The target is a project name, parent/name or path (as written, forward slashes); it must
+resolve to a folder (a name through the repos, never through another alias) and cannot name another
+alias, else exit 1 and nothing changes. An alias with the same name as a repo prints a "warn" line
+and is still written. homerepo unalias <alias> removes that row (unknown alias: exit 1).
+homerepo remove <project> (name, alias, parent/name or path) removes the project's row from the
+projects table (a name is matched against the rows, so a row whose folder is gone can be removed)
+and every alias row that resolves to that folder; the folder is not touched; no row: exit 1.
+All three print one line per action, take --store DIR (a store folder), --no-commit and --dry-run
+(nothing written), and need the overlay unless --store is given. Only text of the two tables
+changes. They commit and push like add (messages "chore(homerepo): alias <a> -> <t> in <store>",
+"unalias <a> in <store>", "remove <path> from <store>"); a failed push keeps the commit, exit 1.
 
 Test hooks: DOTFILES_PRIVATE (the overlay root; also a real setting), HOMEREPO_REPO
 (the dotfiles repo whose scripts/shared/ is used), PROJ_CONFIG (overrides file), PROJ_CACHE_DIR, PROJ_HOST, PROJ_USER,
@@ -83,6 +109,7 @@ import time
 
 IS_WIN = os.name == "nt"
 TABLE_HEADER = re.compile(r"^\| *Path *\| *What it is *\| *Instructions *\|")
+ALIAS_HEADER = re.compile(r"^\| *Alias *\| *Project *\|")
 DEFAULT_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -182,10 +209,10 @@ def default_store():
     return store_path()
 
 
-def table_index(lines):
-    """Index of the projects table header in lines, or -1."""
+def table_index(lines, header=TABLE_HEADER):
+    """Index of the table header (default: the projects table) in lines, or -1."""
     for i, line in enumerate(lines):
-        if TABLE_HEADER.match(line):
+        if header.match(line):
             return i
     return -1
 
@@ -197,6 +224,28 @@ def table_cells(lines, header):
         parts = lines[i].split("|")
         yield i, (parts[1].strip().replace("`", "") if len(parts) > 1 else "")
         i += 1
+
+
+def table_end(lines, header):
+    """Index just after the last row of the table whose header is at `header`."""
+    i = header + 2
+    while i < len(lines) and lines[i].startswith("|"):
+        i += 1
+    return i
+
+
+def alias_rows(lines):
+    """(alias, target) for each row of the Aliases table, backticks stripped."""
+    header = table_index(lines, ALIAS_HEADER)
+    if header < 0:
+        return []
+    out = []
+    for i, cell in table_cells(lines, header):
+        parts = lines[i].split("|")
+        target = parts[2].strip().replace("`", "") if len(parts) > 2 else ""
+        if cell and target:
+            out.append((cell, target))
+    return out
 
 
 # ============================================================================
@@ -218,7 +267,8 @@ _IS_PATH = re.compile(r"^(~$|~[/\\]|\$\{DEV_DIR\}|[/\\]|[A-Za-z]:[/\\])")
 class Finder:
     """The projects homerepo find knows about: scan of DEV_DIR, HOMEREPO table, overrides."""
 
-    def __init__(self, refresh=False):
+    def __init__(self, refresh=False, store_agents=None):
+        self.store_agents = store_agents
         dev = os.environ.get("DEV_DIR", "")
         # DEV_DIR is optional: without it nothing is scanned, and ${DEV_DIR}/... entries are skipped.
         self.dev_dir = _strip(os.path.abspath(dev)) if dev else None
@@ -235,7 +285,7 @@ class Finder:
         self.ignore = [_glob_re(g) for g in (config.get("ignore") or []) if g]
 
         if not self.dev_dir:
-            scanned = []   # no scan root: the extra folders, aliases and the HOMEREPO table are the list
+            scanned = []   # no scan root: the extra folders and the HOMEREPO table are the list
         elif refresh or not os.path.exists(cache_path):
             found = []
             self._scan(self.dev_dir, "", 1, found)
@@ -260,7 +310,7 @@ class Finder:
             p = self._expand(s.get("path", ""))
             if p:
                 self.repos.append((s.get("name", ""), p))
-        self.aliases = [(n, *self._resolve_alias(n, str(v))) for n, v in (config.get("aliases") or {}).items()]
+        self.aliases = [(n, *self._resolve_alias(n, v)) for n, v in alias_rows(self._store_lines())]
 
     def _expand(self, p):
         """Absolute forward-slash path of a ${DEV_DIR}/..., ~/... or plain path; None without DEV_DIR."""
@@ -300,14 +350,18 @@ class Finder:
             elif level < self.depth:
                 self._scan(full, child_rel, level + 1, out)
 
-    def _table_repos(self):
-        """Rows of this host's HOMEREPO table whose folder exists, repo or not."""
-        # Without the overlay (or without this host's store in it) the table is skipped silently.
-        store = os.environ.get("PROJ_STORE") or os.path.join(store_path(self.host), "AGENTS.md")
+    def _store_lines(self):
+        """Lines of the store AGENTS.md (PROJ_STORE, else this host's); [] when there is none."""
+        # Without the overlay (or without this host's store in it) the tables are skipped silently.
+        store = self.store_agents or os.environ.get("PROJ_STORE") or os.path.join(store_path(self.host), "AGENTS.md")
         if not os.path.isfile(store):
             return []
         with open(store, encoding="utf-8") as f:
-            lines = f.read().splitlines()
+            return f.read().splitlines()
+
+    def _table_repos(self):
+        """Rows of this host's HOMEREPO table whose folder exists, repo or not."""
+        lines = self._store_lines()
         header = table_index(lines)
         if header < 0:
             return []
@@ -337,7 +391,7 @@ class Finder:
             return (p, None) if p else (None, f"alias '{n}' -> '{v}' needs DEV_DIR, which is not set.")
         hits = self.lookup(v)
         if not hits:
-            return None, f"alias '{n}' -> '{v}': no project named '{v}' (try --refresh, or fix it in {self.config_path})."
+            return None, f"alias '{n}' -> '{v}': no project named '{v}' (try --refresh, or fix the Aliases table of the store AGENTS.md)."
         if len(hits) > 1:
             return None, f"alias '{n}' -> '{v}' is ambiguous; use parent/name:\n" + "\n".join(f"  {native(h[1])}" for h in hits)
         return hits[0][1], None
@@ -394,6 +448,41 @@ def cmd_find(args):
 
 
 # ============================================================================
+# homerepo list
+# ============================================================================
+def cmd_list(args):
+    finder = Finder(store_agents=os.path.join(args.store, "AGENTS.md") if args.store else None)
+
+    def aliases_of(path):
+        return [n for n, p, err in finder.aliases if not err and same_path(p, _strip(path))]
+
+    if args.project:
+        # shortcut: a path is not checked against the table; any folder path is accepted.
+        if _IS_PATH.match(args.project) or args.project.startswith("."):
+            path = finder._expand(args.project)
+            if not path:
+                raise HomerepoError(f"'{args.project}' needs DEV_DIR, which is not set.")
+            path = native(path)
+        else:
+            path = finder.resolve(args.project)
+        say(path)
+        for alias in aliases_of(path):
+            say(alias)
+        return 0
+    lines = finder._store_lines()
+    header = table_index(lines)
+    if header < 0:
+        return 0
+    for _, cell in table_cells(lines, header):
+        p = finder._expand(cell) if cell else None
+        if not p:
+            continue
+        row = f"{os.path.basename(p)}\t{native(p)}\t{','.join(aliases_of(p))}"
+        say(row if os.path.exists(p) else f"{row}\t(missing)")
+    return 0
+
+
+# ============================================================================
 # homerepo link
 # ============================================================================
 def skeleton(user, host):
@@ -408,6 +497,11 @@ Git repository; this file is a symlink into the private overlay repo
 | Path | What it is | Instructions |
 | --- | --- | --- |
 | `~/dotfiles` | Personal config and tooling for several machines (Windows, Linux, Raspberry Pi) | `~/dotfiles/AGENTS.md` |
+
+## Aliases
+
+| Alias | Project |
+| --- | --- |
 
 Add a row when a project is created. Read a project's own `AGENTS.md` before
 working in it; its rules win over this file.
@@ -568,6 +662,8 @@ def first_prose(path):
 
 
 class Adder:
+    always_final_eol = True   # add ends the file with a newline; Editor keeps the file's own end
+
     def __init__(self, store, dry_run):
         self.store = store
         self.dry_run = dry_run
@@ -577,6 +673,7 @@ class Adder:
         with open(self.agents, encoding="utf-8", newline="") as f:
             text = f.read()
         self.eol = "\r\n" if "\r\n" in text else "\n"
+        self.had_final_eol = text.endswith("\n")
         self.lines = text.replace("\r\n", "\n").split("\n")
         if self.lines and self.lines[-1] == "":
             self.lines.pop()
@@ -658,10 +755,7 @@ class Adder:
         if self.dry_run:
             say(f"would: append {row}")
             return
-        at = self.header + 2
-        while at < len(self.lines) and self.lines[at].startswith("|"):
-            at += 1
-        self.lines.insert(at, row)
+        self.lines.insert(table_end(self.lines, self.header), row)
         self.changed = True
 
     def scan(self, yes):
@@ -689,7 +783,7 @@ class Adder:
 
     def save(self):
         if self.changed:
-            text = self.eol.join(self.lines) + self.eol
+            text = self.eol.join(self.lines) + (self.eol if self.always_final_eol or self.had_final_eol else "")
             # Writing in place keeps a symlinked AGENTS.md intact.
             with open(self.agents, "w", encoding="utf-8", newline="") as f:
                 f.write(text)
@@ -698,6 +792,18 @@ class Adder:
         """Commit only the store's AGENTS.md, then push the branch. Returns the exit code."""
         if not self.done:
             return 0
+        name = os.path.basename(_real(self.store))
+        body = ""
+        if len(self.done) == 1:
+            verb, what = self.done[0].split(" ", 1)
+            msg = f"chore(homerepo): add {what} to {name}" if verb == "add" else f"chore(homerepo): update {what} in {name}"
+        else:
+            msg = f"chore(homerepo): add {len(self.done)} projects to {name}"
+            body = "\n".join(f"- {d}" for d in self.done)
+        return self.commit(commit, msg, body)
+
+    def commit(self, commit, msg, body=""):
+        """Commit the store's AGENTS.md with `msg`, then push the branch (shared by every writer)."""
         store = self.store
         if not commit:
             if self.changed:
@@ -712,14 +818,6 @@ class Adder:
         if git("rev-parse", "--show-toplevel").returncode != 0:
             say(f"note     {store} is not in a git repo; not committed")
             return 0
-        name = os.path.basename(_real(store))
-        body = ""
-        if len(self.done) == 1:
-            verb, what = self.done[0].split(" ", 1)
-            msg = f"chore(homerepo): add {what} to {name}" if verb == "add" else f"chore(homerepo): update {what} in {name}"
-        else:
-            msg = f"chore(homerepo): add {len(self.done)} projects to {name}"
-            body = "\n".join(f"- {d}" for d in self.done)
         if self.dry_run:
             say(f"would: commit {msg}")
             say("would: push")
@@ -745,6 +843,110 @@ class Adder:
         return 1
 
 
+class Editor(Adder):
+    """Alias, unalias and remove: edit rows of the two tables, text elsewhere is kept as is."""
+    always_final_eol = False
+
+    def __init__(self, store, dry_run):
+        super().__init__(store, dry_run)
+        self.finder = Finder(store_agents=self.agents)
+        self.name = os.path.basename(_real(store))
+        self.msg = self.body = ""
+
+    def alias_row(self, alias):
+        """Index of the Aliases row of `alias`, or -1."""
+        header = table_index(self.lines, ALIAS_HEADER)
+        if header < 0:
+            return -1
+        return next((i for i, cell in table_cells(self.lines, header) if same_path(cell, alias)), -1)
+
+    def alias(self, alias, target):
+        if not re.fullmatch(r"[^\s|`]+", alias):
+            raise HomerepoError(f"'{alias}' is not an alias name (no spaces, | or ` allowed)")
+        if re.search(r"[|`]", target):
+            raise HomerepoError(f"'{target}' is not a project (no | or ` allowed)")
+        if _IS_PATH.match(target):
+            target = fwd(target)
+        elif any(same_path(n, target) for n, _ in alias_rows(self.lines)):
+            raise HomerepoError(f"'{target}' is an alias; an alias names a project, not another alias")
+        path, err = self.finder._resolve_alias(alias, target)
+        if err:
+            raise HomerepoError(err)
+        if not os.path.isdir(path):
+            raise HomerepoError(f"alias '{alias}' -> '{target}': {native(path)} is not a folder")
+        if self.finder.lookup(alias):
+            say(f"warn     alias '{alias}' has the same name as a project")
+        old = self.alias_row(alias)
+        if old >= 0 and self.lines[old].split("|")[2].strip().replace("`", "") == target:
+            say(f"ok       alias {alias} -> {target}")
+            return
+        say(f"{'update   ' if old >= 0 else 'add      '}alias {alias} -> {target}")
+        self.msg = f"chore(homerepo): alias {alias} -> {target} in {self.name}"
+        self.changed = not self.dry_run
+        row = f"| {alias} | `{target}` |"
+        header = table_index(self.lines, ALIAS_HEADER)
+        if old >= 0:
+            self.lines[old] = row
+        elif header >= 0:
+            self.lines.insert(table_end(self.lines, header), row)
+        else:
+            at = table_end(self.lines, self.header)
+            new = ["", "| Alias | Project |", "| --- | --- |", row]
+            if at < len(self.lines) and self.lines[at].strip():
+                new.append("")
+            self.lines[at:at] = new
+
+    def unalias(self, alias):
+        header = table_index(self.lines, ALIAS_HEADER)
+        rows = [i for i, cell in table_cells(self.lines, header) if same_path(cell, alias)] if header >= 0 else []
+        if not rows:
+            raise HomerepoError(f"no alias '{alias}' in {self.agents}")
+        say(f"unalias  {alias}")
+        self.msg = f"chore(homerepo): unalias {alias} in {self.name}"
+        self.changed = not self.dry_run
+        for i in reversed(rows):
+            del self.lines[i]
+
+    def remove(self, query):
+        finder = self.finder
+        rows = [(i, finder._expand(cell), cell) for i, cell in table_cells(self.lines, self.header) if cell]
+        rows = [r for r in rows if r[1]]
+        q = fwd(query).strip("/")
+        want = None
+        if _IS_PATH.match(query) or query.startswith("."):
+            want = finder._expand(query)
+            if not want:
+                raise HomerepoError(f"'{query}' needs DEV_DIR, which is not set.")
+        else:
+            for n, p, err in finder.aliases:
+                if same_path(n, q):
+                    if err:
+                        raise HomerepoError(err)
+                    want = p
+        hits = [r for r in rows if same_path(r[1], want)] if want else [r for r in rows if ends_path("/" + r[1], "/" + q)]
+        if not hits:
+            raise HomerepoError(f"no row for '{query}' in the projects table of {self.agents}")
+        if len({r[1].lower() if IS_WIN else r[1] for r in hits}) > 1:
+            raise HomerepoError(f"'{query}' is ambiguous; use parent/name, an alias or a path:\n"
+                                + "\n".join(f"  {native(r[1])}" for r in hits))
+        path, cell = hits[0][1], hits[0][2]
+        header = table_index(self.lines, ALIAS_HEADER)
+        names = [n for n, p, err in finder.aliases if not err and same_path(p, path)]
+        gone = [(i, a) for i, a in table_cells(self.lines, header) if any(same_path(a, n) for n in names)] if header >= 0 else []
+        say(f"remove   {cell}")
+        for _, a in gone:
+            say(f"unalias  {a}")
+        self.msg = f"chore(homerepo): remove {cell} from {self.name}"
+        self.body = "\n".join(f"- unalias {a}" for _, a in gone)
+        self.changed = not self.dry_run
+        for i in sorted([r[0] for r in hits] + [i for i, _ in gone], reverse=True):
+            del self.lines[i]
+
+    def finish(self, commit):
+        self.save()
+        return self.commit(commit, self.msg, self.body) if self.msg else 0
+
+
 def cmd_add(args):
     if args.scan and (args.path or args.desc):
         print("homerepo add: --scan takes neither a path nor --desc", file=sys.stderr)
@@ -763,6 +965,30 @@ def cmd_add(args):
     return adder.commit_push(not args.no_commit)
 
 
+def _editor(args):
+    if not args.store:
+        require_overlay()
+    return Editor(args.store or default_store(), args.dry_run)
+
+
+def cmd_alias(args):
+    editor = _editor(args)
+    editor.alias(args.alias, args.target)
+    return editor.finish(not args.no_commit)
+
+
+def cmd_unalias(args):
+    editor = _editor(args)
+    editor.unalias(args.alias)
+    return editor.finish(not args.no_commit)
+
+
+def cmd_remove(args):
+    editor = _editor(args)
+    editor.remove(args.project)
+    return editor.finish(not args.no_commit)
+
+
 # ============================================================================
 # CLI
 # ============================================================================
@@ -771,11 +997,18 @@ def _dry_run(parser):
                         help="print what would happen, change nothing")
 
 
+def _store_options(parser):
+    parser.add_argument("--store", help="store folder (default: <overlay>/homerepo/<hostname>-<user>)")
+    parser.add_argument("--no-commit", action="store_true", dest="no_commit",
+                        help="change the table only; leave the commit to you")
+    _dry_run(parser)
+
+
 def build_parser():
     raw = argparse.RawDescriptionHelpFormatter
     parser = argparse.ArgumentParser(allow_abbrev=False, prog="homerepo", formatter_class=raw,
                                      description="HOMEREPO, the per-device router of all projects.")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{setup,link,add,find}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{setup,link,add,find,list,alias,unalias,remove}")
 
     setup = sub.add_parser("setup", allow_abbrev=False, formatter_class=raw,
         help="make this device ready for HOMEREPO",
@@ -825,13 +1058,55 @@ def build_parser():
         help="resolve a project name to its folder",
         description="Resolves a project name (or parent/name, or an alias) to its folder: the git\n"
                     "repos under $DEV_DIR, the rows of this host's HOMEREPO table and the extra\n"
-                    "folders and aliases of scripts/shared/projects.json.",
+                    "folders of scripts/shared/projects.json; aliases are rows of the store's Aliases table.",
         epilog="examples:\n  homerepo find dotfiles\n  homerepo find B/alpha\n  homerepo find --list\n"
                "  homerepo find --refresh newrepo")
     find.add_argument("name", nargs="?", help="project name or parent/name")
     find.add_argument("--list", action="store_true", help="print every project name and path (tab-separated)")
     find.add_argument("--refresh", action="store_true", help="rescan $DEV_DIR before answering")
     find.set_defaults(func=cmd_find)
+
+    list_p = sub.add_parser("list", allow_abbrev=False, formatter_class=raw,
+        help="show this device's HOMEREPO table with its aliases",
+        description="Prints one tab-separated line per row of this device's HOMEREPO table: name, path and\n"
+                    "the aliases that resolve to it joined by ','; a row whose folder is gone ends with\n"
+                    "(missing). With a project (name, alias, parent/name or path): its path, then one\n"
+                    "alias per line.",
+        epilog="examples:\n  homerepo list\n  homerepo list dotfiles")
+    list_p.add_argument("project", nargs="?", help="name, alias, parent/name or path")
+    list_p.add_argument("--store", help="store folder (default: <overlay>/homerepo/<hostname>-<user>)")
+    list_p.set_defaults(func=cmd_list)
+
+    alias = sub.add_parser("alias", allow_abbrev=False, formatter_class=raw,
+        help="add or update an alias in this device's Aliases table",
+        description="Adds a row to the Aliases table of this device's HOMEREPO store, or updates the target\n"
+                    "of an existing alias, then commits and pushes only that file in the overlay repo.\n"
+                    "The target is a project name, parent/name or path; it must resolve and cannot be\n"
+                    "another alias.",
+        epilog="examples:\n  homerepo alias gps grill-plan-ship\n  homerepo alias notes ~/Documents/notes --dry-run")
+    alias.add_argument("alias", help="the alias")
+    alias.add_argument("target", help="project name, parent/name or path")
+    _store_options(alias)
+    alias.set_defaults(func=cmd_alias)
+
+    unalias = sub.add_parser("unalias", allow_abbrev=False, formatter_class=raw,
+        help="remove an alias from this device's Aliases table",
+        description="Removes the row of an alias from the Aliases table, then commits and pushes only\n"
+                    "the store's AGENTS.md in the overlay repo. An unknown alias exits 1.",
+        epilog="example:\n  homerepo unalias gps")
+    unalias.add_argument("alias", help="the alias")
+    _store_options(unalias)
+    unalias.set_defaults(func=cmd_unalias)
+
+    remove = sub.add_parser("remove", allow_abbrev=False, formatter_class=raw,
+        help="remove a project and its aliases from this device's tables",
+        description="Removes the row of a project from the projects table and every alias row that\n"
+                    "resolves to that folder, then commits and pushes only the store's AGENTS.md in\n"
+                    "the overlay repo. The folder itself is not touched. A project without a row exits 1.",
+        epilog="examples:\n  homerepo remove dotfiles\n  homerepo remove ~/old/project --dry-run")
+    remove.add_argument("project", help="name, alias, parent/name or path")
+    _store_options(remove)
+    remove.set_defaults(func=cmd_remove)
     return parser
 
 

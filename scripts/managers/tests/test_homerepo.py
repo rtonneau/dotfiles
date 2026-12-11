@@ -71,3 +71,17 @@ def test_glob_re_matches_like_the_overrides_file():
     assert homerepo._glob_re("**/*-build").match("a/b/x-build")
     assert homerepo._glob_re("**/*-build").match("x-build")
     assert not homerepo._glob_re("skip").match("skip/sub")
+
+
+def test_alias_rows_reads_the_aliases_table_and_strips_backticks():
+    lines = ["| Path | What it is | Instructions |", "| --- | --- | --- |", "| `~/a` | d | none |", "",
+             "## Aliases", "", "| Alias | Project |", "| --- | --- |", "| gps | grill-plan-ship |",
+             "| h | `~/extra` |", ""]
+    assert homerepo.alias_rows(lines) == [("gps", "grill-plan-ship"), ("h", "~/extra")]
+    assert homerepo.alias_rows(lines[:4]) == []
+
+
+def test_skeleton_has_an_empty_aliases_table():
+    lines = homerepo.skeleton("u", "h").splitlines()
+    assert homerepo.table_index(lines, homerepo.ALIAS_HEADER) > homerepo.table_index(lines)
+    assert homerepo.alias_rows(lines) == []

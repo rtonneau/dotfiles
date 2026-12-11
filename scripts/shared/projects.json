@@ -1,6 +1,5 @@
 {
   "depth": 4,
   "extra": ["~/dotfiles"],
-  "aliases": {"gps": "grill-plan-ship"},
   "ignore": ["$Temp", "**/*-build"]
 }

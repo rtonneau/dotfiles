@@ -1,0 +1,180 @@
+{
+  "session_id": "2026-12-11__homerepo-list-and-remove",
+  "feature_name": "homerepo-list-and-remove",
+  "scratch_dir": ".scratch/tests/2026-12-11__homerepo-list-and-remove",
+  "created_at": "2026-12-11T10:39:13.844Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-11T10:39:13.844Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T10:46:39.587Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T10:46:39.740Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T10:49:57.180Z",
+      "event": "auto_started",
+      "phase": "plan",
+      "detail": {
+        "target": "finish",
+        "steps": "write:plan → ship → finish",
+        "shipMode": "delegate"
+      }
+    },
+    {
+      "at": "2026-12-11T10:49:57.438Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/homerepo-aliases-list-remove",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-11T10:49:57.459Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-aliases-from-store.md",
+        "02-plan/tickets/02-list.md",
+        "02-plan/tickets/03-alias-unalias-remove.md"
+      ],
+      "detail": {
+        "tickets": 3
+      }
+    },
+    {
+      "at": "2026-12-11T10:50:00.572Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-aliases-from-store.md",
+        "03-implement/01-aliases-from-store/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-aliases-from-store"
+      }
+    },
+    {
+      "at": "2026-12-11T10:53:57.973Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-aliases-from-store/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-aliases-from-store",
+        "commit": "d69eac3"
+      }
+    },
+    {
+      "at": "2026-12-11T10:53:58.574Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-list.md",
+        "03-implement/02-list/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-list"
+      }
+    },
+    {
+      "at": "2026-12-11T10:55:55.317Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-list/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-list",
+        "commit": "e1201f0"
+      }
+    },
+    {
+      "at": "2026-12-11T10:55:56.056Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-alias-unalias-remove.md",
+        "03-implement/03-alias-unalias-remove/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-alias-unalias-remove"
+      }
+    },
+    {
+      "at": "2026-12-11T11:03:45.426Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/03-alias-unalias-remove/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-alias-unalias-remove",
+        "commit": "d311d4e"
+      }
+    },
+    {
+      "at": "2026-12-11T11:03:55.302Z",
+      "event": "changelog_written",
+      "phase": "finish-pending",
+      "detail": {
+        "bump": "minor"
+      }
+    },
+    {
+      "at": "2026-12-11T11:04:02.022Z",
+      "event": "pr_opened",
+      "phase": "finish-pending",
+      "detail": {
+        "url": "https://github.com/rtonneau/dotfiles/pull/1"
+      }
+    },
+    {
+      "at": "2026-12-11T11:03:55.873Z",
+      "event": "session_finished",
+      "phase": "finished",
+      "files": [
+        "INDEX.md"
+      ]
+    }
+  ],
+  "start_commit": "4989fd89ad53b1315213a2e91b7f19969568cbb4",
+  "current_phase": "finished",
+  "git": {
+    "branch": "feat/homerepo-aliases-list-remove",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-11T10:49:57.438Z",
+    "pr_url": "https://github.com/rtonneau/dotfiles/pull/1"
+  },
+  "ship_mode": "delegate",
+  "changelog": {
+    "bump": "minor",
+    "floor": "minor",
+    "reason": null,
+    "bullets": 3,
+    "path": ".work/changelog/2026-12-11__homerepo-list-and-remove.md",
+    "written_at": "2026-12-11T11:03:55.286Z"
+  },
+  "finished_at": "2026-12-11T11:03:55.873Z"
+}

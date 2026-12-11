@@ -16,7 +16,7 @@ is `$DOTFILES_PRIVATE`, else `~/dotfiles-private`, and the stores are in its
 `homerepo/` folder (`<overlay>/homerepo/<hostname>-<user>/`). See
 `docs/adr/0008-public-repo-with-private-overlay.md`.
 
-`homerepo setup`, `link` and `add` never create the overlay. When it is missing
+`homerepo setup`, `link`, `add`, `alias`, `unalias` and `remove` never create the overlay. When it is missing
 they exit 1 with a message naming the path. Create it first:
 
 ```sh
@@ -74,15 +74,39 @@ only the store's `AGENTS.md`, with a message like `chore(homerepo): add ~/some/p
 paragraph of the project's `AGENTS.md` or `README.md`, cut to 160 characters.
 
 You can also edit the table by hand; `homerepo add` only appends rows
-and, with `--desc`, change the description of the row for that path. Remove
-rows by hand, and commit those edits yourself.
+and, with `--desc`, change the description of the row for that path. To remove
+a row, use `homerepo remove` (below); a hand edit is yours to commit.
+
+## Listing, aliases and removing
+
+Aliases are the rows of a second table in the same `AGENTS.md`, headed
+`| Alias | Project |`; the project is a name, `parent/name` or a path.
+
+```sh
+homerepo list                          # one line per row: name, path, aliases (a row whose folder is gone ends with "(missing)")
+homerepo list gps                      # a name, alias, parent/name or path: its path, then one alias per line
+homerepo alias gps grill-plan-ship     # add an alias, or change the target of an existing one
+homerepo unalias gps                   # remove an alias
+homerepo remove old-project            # remove the project's row and every alias of that folder
+```
+
+`alias` creates the table after the projects table when it is missing. A target
+that does not resolve to a folder, or that is itself an alias, exits 1 and changes
+nothing; an alias named like a repo prints a `warn` line and is still written.
+`remove` takes a name (matched against the rows, so a row whose folder is gone can
+go too), an alias, `parent/name` or a path, and exits 1 for a project without a row;
+the folder itself is not touched. `alias`, `unalias` and `remove` print one line per
+action, take `--store`, `--no-commit` and `--dry-run`, and commit and push like `add`
+(`chore(homerepo): alias <a> -> <t> in <store>`, `unalias <a> in <store>`, `remove <path> from <store>`).
+Only the two tables change; the rest of the file is kept as it is.
 
 ## One list for navigation and the router
 
 `p <name>` and `inp <name> <command>` resolve names through `homerepo find`, which
-reads the same table (from the overlay): its list is the git repos under `DEV_DIR`, the `extra` and
-`aliases` of `scripts/shared/projects.json`, and every row of this device's
-table, repo or not (rows whose folder is gone are skipped). So one
+reads the same table (from the overlay): its list is the git repos under `DEV_DIR`, the `extra` folders of
+`scripts/shared/projects.json`, and every row of this device's
+table, repo or not (rows whose folder is gone are skipped); its aliases are the rows of the
+Aliases table. So one
 `homerepo add` makes a project show up in both. `DEV_DIR` is optional: without
 it nothing is scanned and the table, `extra` and aliases that do not use
 `${DEV_DIR}` still work (as on the Raspberry Pi).

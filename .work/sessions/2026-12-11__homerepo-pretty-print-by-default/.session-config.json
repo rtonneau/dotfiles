@@ -108,10 +108,34 @@
         "ticket": "02-pretty-list-find",
         "commit": "47e16d9"
       }
+    },
+    {
+      "at": "2026-12-11T12:53:59.089Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-pretty-action-lines.md",
+        "03-implement/03-pretty-action-lines/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-pretty-action-lines"
+      }
+    },
+    {
+      "at": "2026-12-11T12:58:13.625Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/03-pretty-action-lines/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-pretty-action-lines",
+        "commit": "6b0d0b9"
+      }
     }
   ],
   "start_commit": "9065f5c625955e9b6c3ba383d85f06621c98baed",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/homerepo-pretty-output",
     "base_branch": "main",

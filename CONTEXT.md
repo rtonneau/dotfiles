@@ -159,3 +159,11 @@ _Avoid_: old repo, backup
 **Privacy guard**:
 The test that fails CI when a tracked file holds private data: private IPs, `*.ts.net` hosts, emails other than the public identity and GitHub noreply, absolute user paths.
 _Avoid_: secret scan, linter
+
+**Pretty output**:
+What a Manager prints when stdout is a terminal: aligned columns with a header, labeled fields, colored action verbs with a symbol. Colors are dropped under `NO_COLOR`; the layout stays.
+_Avoid_: rich output, human mode, table mode
+
+**Plain output**:
+What a Manager prints when stdout is not a terminal, or with `--plain`: tab-separated fields and uncolored action lines, stable for scripts (`cut -f1`) and tests.
+_Avoid_: raw, machine output, TSV mode

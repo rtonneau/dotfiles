@@ -13,8 +13,8 @@ const fwd = (p) => p.replace(/\\/g, "/");
 test.after(cleanup);
 
 const HEAD = "# HOMEREPO\n\nIntro text.\n\n";
-const PROJECTS = "| Path | What it is | Instructions |\n| --- | --- | --- |\n" +
-  "| `${DEV_DIR}/alpha` | a | x |\n| `${DEV_DIR}/beta` | b | x |\n| `${DEV_DIR}/gone` | c | x |\n";
+const PROJECTS = "| Path | What it is | Instructions | GitHub |\n| --- | --- | --- | --- |\n" +
+  "| `${DEV_DIR}/alpha` | a | x | |\n| `${DEV_DIR}/beta` | b | x | |\n| `${DEV_DIR}/gone` | c | x | |\n";
 const TAIL = "\nTrailing text.\n";
 const ALIASES = "\n| Alias | Project |\n| --- | --- |\n| a1 | `alpha` |\n| a2 | `alpha` |\n| b | `beta` |\n";
 
@@ -143,13 +143,13 @@ test("remove drops the row and every alias of the folder, by name, alias, parent
     const r = run(s, ["remove", query || path.join(s.dev, "beta")]);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /^remove\s+\$\{DEV_DIR\}\/beta\nunalias\s+b\n/);
-    assert.equal(text(s), HEAD + PROJECTS.replace("| `${DEV_DIR}/beta` | b | x |\n", "") +
+    assert.equal(text(s), HEAD + PROJECTS.replace("| `${DEV_DIR}/beta` | b | x | |\n", "") +
       ALIASES.replace("| b | `beta` |\n", "") + TAIL);
   }
   const s = sandbox(HEAD + PROJECTS + ALIASES + TAIL);
   const r = run(s, ["remove", "a2"]);
   assert.match(r.stdout, /^remove\s+\$\{DEV_DIR\}\/alpha\nunalias\s+a1\nunalias\s+a2\n/);
-  assert.equal(text(s), HEAD + PROJECTS.replace("| `${DEV_DIR}/alpha` | a | x |\n", "") +
+  assert.equal(text(s), HEAD + PROJECTS.replace("| `${DEV_DIR}/alpha` | a | x | |\n", "") +
     "\n| Alias | Project |\n| --- | --- |\n| b | `beta` |\n" + TAIL);
 });
 
@@ -157,7 +157,7 @@ test("remove works for a row whose folder is gone, and without an Aliases table"
   const s = sandbox();
   const r = run(s, ["remove", "gone"]);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(text(s), HEAD + PROJECTS.replace("| `${DEV_DIR}/gone` | c | x |\n", "") + TAIL);
+  assert.equal(text(s), HEAD + PROJECTS.replace("| `${DEV_DIR}/gone` | c | x | |\n", "") + TAIL);
 });
 
 test("remove of a project without a row, or an ambiguous one, exits 1 and changes nothing", () => {

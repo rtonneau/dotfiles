@@ -243,6 +243,38 @@ def table_cells(lines, header):
         i += 1
 
 
+_GITHUB_REMOTE = re.compile(
+    r"^(?:https?://(?:[^@/\s]+@)?|ssh://(?:[^@/\s]+@)?|[^@/\s]+@)github\.com[/:]"
+    r"(?P<owner>[^/\s]+)/(?P<repo>[^/\s]+?)(?:\.git)?/?$")
+
+
+def github_url(folder):
+    """https://github.com/owner/repo from the folder's origin remote, or "" (no remote, no git,
+    or a host other than github.com)."""
+    try:
+        r = subprocess.run(common.program_argv("git", ["-C", folder, "remote", "get-url", "origin"]),
+                           text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError, common.CommandRefused):
+        return ""
+    m = _GITHUB_REMOTE.match(r.stdout.strip()) if r.returncode == 0 else None
+    return f"https://github.com/{m['owner']}/{m['repo']}" if m else ""
+
+
+def row_cells(line):
+    """The cells of a table row, stripped, backticks kept."""
+    parts = line.split("|")
+    return [c.strip() for c in (parts[1:-1] if line.rstrip().endswith("|") else parts[1:])]
+
+
+def with_github(line, url):
+    """The projects row with its 4th cell (GitHub) set to url; the other cells are kept as written."""
+    parts = line.split("|")
+    cells = parts[1:-1] if line.rstrip().endswith("|") else parts[1:]
+    cells = (cells + [" "] * 3)[:3] if len(cells) < 3 else cells[:3]
+    return "|" + "|".join(cells) + "| " + url + " |" if url else "|" + "|".join(cells) + "| |"
+
+
 def table_end(lines, header):
     """Index just after the last row of the table whose header is at `header`."""
     i = header + 2
@@ -710,6 +742,7 @@ class Adder:
         dev = os.environ.get("DEV_DIR", "")
         self.dev = fwd(dev).rstrip("/") if dev else ""
         self.changed = False
+        self.upgraded = False   # the table got its GitHub column in this run
         self.done = []   # "<verb> <portable path>" per row added or updated
 
     def portable(self, abs_path):
@@ -751,8 +784,19 @@ class Adder:
         port = self.portable(abs_path)
         n = self.find_row(abs_path)
         if n >= 0:
+            gh = github_url(abs_path)
+            cells = row_cells(self.lines[n])
+            if gh != (cells[3] if len(cells) > 3 else ""):
+                act("update", f"{port} github")
+                self.done.append(f"update {port}")
+                if not self.dry_run:
+                    self.lines[n] = with_github(self.lines[n], gh)
+                    self.changed = True
+                else:
+                    act("would:", f"set github of row {n + 1} to: {gh or '(none)'}")
             if not over:
-                act("ok", port)
+                if gh == (cells[3] if len(cells) > 3 else ""):
+                    act("ok", port)
                 return
             over = over.replace("|", "")
             act("update", port)
@@ -761,7 +805,7 @@ class Adder:
                 act("would:", f"set description of row {n + 1} to: {over}")
                 return
             c = self.lines[n].split("|")
-            self.lines[n] = "|" + c[1] + "| " + over + " |" + (c[3] if len(c) > 3 else "") + "|"
+            self.lines[n] = "|" + c[1] + "| " + over + " |" + "|".join(c[3:])
             self.changed = True
             return
         d = over.replace("|", "") if over else ""
@@ -775,7 +819,8 @@ class Adder:
             instr = f"`{port}/CLAUDE.md`"
         else:
             instr = "none"
-        row = f"| `{port}` | {d} | {instr} |"
+        gh = github_url(abs_path)
+        row = f"| `{port}` | {d} | {instr} |" + (f" {gh} |" if gh else " |")
         act("add", port)
         self.done.append(f"add {port}")
         if self.dry_run:
@@ -807,7 +852,27 @@ class Adder:
             else:
                 act("scan:", f"{missing} project(s) not in the table; rerun with --yes to add them")
 
+    def upgrade(self):
+        """Give an old 3-column projects table its GitHub column, filled for every row whose folder exists."""
+        if "github" in self.lines[self.header].lower():
+            return
+        act("upgrade", "projects table: add GitHub column")
+        self.upgraded = True
+        if self.dry_run:
+            return
+        self.changed = True
+        self.lines[self.header] = self.lines[self.header].rstrip() + " GitHub |"
+        sep = self.lines[self.header + 1]
+        self.lines[self.header + 1] = sep.rstrip() + " --- |" if sep.rstrip().endswith("|") else sep
+        for i, cell in list(table_cells(self.lines, self.header)):
+            p = self.expand(cell) if cell else None
+            self.lines[i] = with_github(self.lines[i], github_url(p) if p and os.path.isdir(p) else "")
+
+    def upgrade_msg(self):
+        return f"chore(homerepo): add GitHub column to {os.path.basename(_real(self.store))}"
+
     def save(self):
+        self.upgrade()
         if self.changed:
             text = self.eol.join(self.lines) + (self.eol if self.always_final_eol or self.had_final_eol else "")
             # Writing in place keeps a symlinked AGENTS.md intact.
@@ -817,7 +882,7 @@ class Adder:
     def commit_push(self, commit):
         """Commit only the store's AGENTS.md, then push the branch. Returns the exit code."""
         if not self.done:
-            return 0
+            return self.commit(commit, self.upgrade_msg()) if self.upgraded else 0
         name = os.path.basename(_real(self.store))
         body = ""
         if len(self.done) == 1:
@@ -970,7 +1035,9 @@ class Editor(Adder):
 
     def finish(self, commit):
         self.save()
-        return self.commit(commit, self.msg, self.body) if self.msg else 0
+        if self.msg:
+            return self.commit(commit, self.msg, self.body)
+        return self.commit(commit, self.upgrade_msg()) if self.upgraded else 0
 
 
 def cmd_add(args):

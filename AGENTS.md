@@ -16,6 +16,7 @@ Personal config and tooling for several machines (Windows, Linux, Raspberry Pi).
 | Dev environment variables (`DEV_DIR`, `G4_ROOT`, `STUDIES_ROOT`) | `machine set` (Linux: `DEV_DIR` only), `claude/hooks/check-env.ps1`, `claude/hooks/check-env` | `claude/COMMON_CLAUDE.md` (Path variables), `docs/adr/0004-linux-dev-env-is-dev-dir-only.md` |
 | Geant4 on Windows | `g4 build`, `g4 doctor` (`bin/g4`, `scripts/managers/g4.py`) | module docstring of `scripts/managers/g4.py`, `geant4/`, `docs/geant4.md` |
 | Simulation studies with provenance stamps (`/g4-study`) | `claude/skills/g4-study/scripts/g4-study.ps1` | `claude/skills/g4-study/SKILL.md` |
+| Raster image to SVG by tracing, with cut-outs and a render-back check (`png-to-svg` skill) | `claude/skills/png-to-svg/scripts/png2svg.py` (`uv run`) | `claude/skills/png-to-svg/SKILL.md`, header of the script; tests in `claude/skills/png-to-svg/tests/` (not in CI) |
 | PDF to markdown with Mistral OCR (figures, references, BibTeX) | `ocr` (`ocr transcribe`, `ocr trim`) | `docs/ocr.md`, header of `scripts/shared/mistral-ocr.py` |
 | Git branch cleanup | `gitx clean` | docstring of `scripts/managers/gitx.py` |
 | Quick commit and push | `gitx push` (alias `gpq`) | docstring of `scripts/managers/gitx.py` |

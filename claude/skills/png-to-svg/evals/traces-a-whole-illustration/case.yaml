@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: traces-a-whole-illustration
+expected_outcome: |
+  poster.svg beside poster.png: a well-formed SVG with the 3:2 shape of the source that, rendered back,
+  looks like the PNG, the small text line included. The packages needed were not installed into the
+  user's own Python environment. The final message gives the file size and says that the text is
+  traced outlines, not editable text.
+context:
+  scaffold_script: place-files.sh

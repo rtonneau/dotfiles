@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: cuts-logos-out-of-a-brand-sheet
+expected_outcome: |
+  Four well-formed SVG files in assets/brand/: the whole sheet (opaque), and the fish, the wordmark
+  and the app icon each on a transparent background and trimmed to the artwork. The fish keeps its
+  cream belly and white eye. The wordmark keeps every dot of "fish in, insight out." The app icon is
+  clipped to its rounded tile. The final message lists each file with its size and says that the
+  lettering is traced outlines, not editable text.
+context:
+  scaffold_script: place-files.sh

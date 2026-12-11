@@ -83,8 +83,9 @@ Aliases are the rows of a second table in the same `AGENTS.md`, headed
 `| Alias | Project |`; the project is a name, `parent/name` or a path.
 
 ```sh
-homerepo list                          # one line per row: name, path, aliases (a row whose folder is gone ends with "(missing)")
-homerepo list gps                      # a name, alias, parent/name or path: its path, then one alias per line
+homerepo list                          # one row per project: name, path, aliases (a row whose folder is gone ends with "(missing)")
+homerepo list gps                      # a name, alias, parent/name or path: its name, path and aliases
+homerepo list --plain                  # tab-separated, as when piped (for scripts)
 homerepo alias gps grill-plan-ship     # add an alias, or change the target of an existing one
 homerepo unalias gps                   # remove an alias
 homerepo remove old-project            # remove the project's row and every alias of that folder
@@ -98,6 +99,13 @@ go too), an alias, `parent/name` or a path, and exits 1 for a project without a 
 the folder itself is not touched. `alias`, `unalias` and `remove` print one line per
 action, take `--store`, `--no-commit` and `--dry-run`, and commit and push like `add`
 (`chore(homerepo): alias <a> -> <t> in <store>`, `unalias <a> in <store>`, `remove <path> from <store>`).
+
+Every `homerepo` command prints Pretty output on a terminal: aligned columns with a
+header, labeled fields and colored action verbs with a symbol (`NO_COLOR` turns the
+colors off). Piped, or with `--plain`, it prints Plain output, the stable text for
+scripts: `homerepo list` gives tab-separated `name`, `path` and aliases joined by `,`,
+`homerepo list <project>` its path then one alias per line, `homerepo find --list`
+tab-separated `name` and `path`. `homerepo find <name>` always prints only the path.
 Only the two tables change; the rest of the file is kept as it is.
 
 ## One list for navigation and the router

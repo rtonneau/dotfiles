@@ -9,6 +9,12 @@ Usage:
   homerepo alias <alias> <target> [--store DIR] [--no-commit] [--dry-run]
   homerepo unalias <alias> [--store DIR] [--no-commit] [--dry-run]
   homerepo remove <project> [--store DIR] [--no-commit] [--dry-run]
+Every subcommand also takes --plain.
+
+Output: Pretty output when stdout is a terminal (aligned columns with a header, labeled fields,
+colored action verbs with a symbol; NO_COLOR drops the colors), Plain output when it is piped or
+with --plain (tab-separated fields, uncolored lines: the stable text for scripts). homerepo find
+<name> always prints only the path.
 
 The private overlay: the stores hold per-device data (paths, machine notes), so
 they live in a private repo, not in this public one (docs/adr/0008). Its root is
@@ -54,7 +60,8 @@ local dev projects by name from anywhere (see `p` and `inp` in shell/.bashrc
 and the PowerShell profile; ported from proj-find).
   homerepo find <name>         print the project's path (exit 1 if unknown or ambiguous)
   homerepo find <parent/name>  disambiguate by trailing path segments
-  homerepo find --list         print every project name and path (tab-separated)
+  homerepo find --list         print every project name and path (Plain: tab-separated;
+                               Pretty: NAME and PATH columns)
   homerepo find --refresh ...  rescan before answering
 Projects are the git repos under $DEV_DIR (down to "depth" levels, not
 descending into a repo; no scan when DEV_DIR is unset), the rows of this host's
@@ -69,8 +76,10 @@ repos above (never through another alias).
 homerepo list: show this device's HOMEREPO table with its aliases (the rows of the
 Aliases table that resolve to the same folder).
   homerepo list              one line per table row: name, path, aliases joined by ","
-                             (tab-separated; "(missing)" ends a row whose folder is gone)
-  homerepo list <project>    a name, alias, parent/name or path: its path, then one alias per line
+                             (tab-separated; "(missing)" ends a row whose folder is gone);
+                             Pretty: NAME, PATH and ALIASES columns, aliases joined by ", "
+  homerepo list <project>    a name, alias, parent/name or path: its path, then one alias per line;
+                             Pretty: name:, path: and aliases: fields ("-" when no alias)
 Without the overlay or a table, list prints nothing (exit 0). An unknown or ambiguous
 project exits 1 with find's message. --store DIR reads another store folder.
 
@@ -91,7 +100,7 @@ changes. They commit and push like add (messages "chore(homerepo): alias <a> -> 
 Test hooks: DOTFILES_PRIVATE (the overlay root; also a real setting), HOMEREPO_REPO
 (the dotfiles repo whose scripts/shared/ is used), PROJ_CONFIG (overrides file), PROJ_CACHE_DIR, PROJ_HOST, PROJ_USER,
 PROJ_HOME (home folder for ~, and for the default overlay), PROJ_STORE (the HOMEREPO
-table homerepo find reads).
+table homerepo find reads), MANAGER_ASSUME_TTY=1 (Pretty output on a pipe).
 
 Exit codes: 0 ok, 1 failed, 2 bad usage.
 """
@@ -107,9 +116,12 @@ import subprocess
 import sys
 import time
 
+import common
+
 IS_WIN = os.name == "nt"
 TABLE_HEADER = re.compile(r"^\| *Path *\| *What it is *\| *Instructions *\|")
 ALIAS_HEADER = re.compile(r"^\| *Alias *\| *Project *\|")
+PRETTY = False  # Pretty output (stdout is a terminal, no --plain); set by main
 DEFAULT_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -438,8 +450,8 @@ def list_projects(refresh=False):
 
 def cmd_find(args):
     if args.list:
-        for name, p in list_projects(args.refresh):
-            say(f"{name}\t{p}")
+        for line in common.table(list_projects(args.refresh), ("NAME", "PATH"), PRETTY):
+            say(line)
         return 0
     if not args.name:
         raise HomerepoError("usage: homerepo find <name> | --list [--refresh]")
@@ -465,6 +477,12 @@ def cmd_list(args):
             path = native(path)
         else:
             path = finder.resolve(args.project)
+        if PRETTY:
+            fields = [("name", os.path.basename(path)), ("path", path),
+                      ("aliases", ", ".join(aliases_of(path)) or "-")]
+            for line in common.fields(fields):
+                say(line)
+            return 0
         say(path)
         for alias in aliases_of(path):
             say(alias)
@@ -473,12 +491,15 @@ def cmd_list(args):
     header = table_index(lines)
     if header < 0:
         return 0
+    rows = []
     for _, cell in table_cells(lines, header):
         p = finder._expand(cell) if cell else None
         if not p:
             continue
-        row = f"{os.path.basename(p)}\t{native(p)}\t{','.join(aliases_of(p))}"
-        say(row if os.path.exists(p) else f"{row}\t(missing)")
+        row = [os.path.basename(p), native(p), (", " if PRETTY else ",").join(aliases_of(p))]
+        rows.append(row if os.path.exists(p) else row + [("(missing)", "red")])
+    for line in common.table(rows, ("NAME", "PATH", "ALIASES"), PRETTY):
+        say(line)
     return 0
 
 
@@ -1019,6 +1040,7 @@ def build_parser():
     setup.add_argument("--host", help="host part of the store name (passed to homerepo link)")
     setup.add_argument("--user", help="user part of the store name (passed to homerepo link)")
     _dry_run(setup)
+    common.add_plain(setup)
     setup.set_defaults(func=cmd_setup)
 
     link_p = sub.add_parser("link", allow_abbrev=False, formatter_class=raw,
@@ -1034,6 +1056,7 @@ def build_parser():
     link_p.add_argument("--init", action="store_true",
                         help="create the store with a skeleton AGENTS.md/CLAUDE.md when missing")
     _dry_run(link_p)
+    common.add_plain(link_p)
     link_p.set_defaults(func=cmd_link)
 
     add = sub.add_parser("add", allow_abbrev=False, formatter_class=raw,
@@ -1052,6 +1075,7 @@ def build_parser():
     add.add_argument("--no-commit", action="store_true", dest="no_commit",
                      help="change the table only; leave the commit to you")
     _dry_run(add)
+    common.add_plain(add)
     add.set_defaults(func=cmd_add)
 
     find = sub.add_parser("find", allow_abbrev=False, formatter_class=raw,
@@ -1062,19 +1086,22 @@ def build_parser():
         epilog="examples:\n  homerepo find dotfiles\n  homerepo find B/alpha\n  homerepo find --list\n"
                "  homerepo find --refresh newrepo")
     find.add_argument("name", nargs="?", help="project name or parent/name")
-    find.add_argument("--list", action="store_true", help="print every project name and path (tab-separated)")
+    find.add_argument("--list", action="store_true", help="print every project name and path (tab-separated when piped or --plain)")
     find.add_argument("--refresh", action="store_true", help="rescan $DEV_DIR before answering")
+    common.add_plain(find)
     find.set_defaults(func=cmd_find)
 
     list_p = sub.add_parser("list", allow_abbrev=False, formatter_class=raw,
         help="show this device's HOMEREPO table with its aliases",
-        description="Prints one tab-separated line per row of this device's HOMEREPO table: name, path and\n"
-                    "the aliases that resolve to it joined by ','; a row whose folder is gone ends with\n"
-                    "(missing). With a project (name, alias, parent/name or path): its path, then one\n"
-                    "alias per line.",
+        description="Prints one line per row of this device's HOMEREPO table: name, path and the aliases\n"
+                    "that resolve to it; a row whose folder is gone ends with (missing). With a project\n"
+                    "(name, alias, parent/name or path): its name, path and aliases. On a terminal the\n"
+                    "output is aligned columns with a header; piped or with --plain it is tab-separated\n"
+                    "(aliases joined by ','), and with a project: its path, then one alias per line.",
         epilog="examples:\n  homerepo list\n  homerepo list dotfiles")
     list_p.add_argument("project", nargs="?", help="name, alias, parent/name or path")
     list_p.add_argument("--store", help="store folder (default: <overlay>/homerepo/<hostname>-<user>)")
+    common.add_plain(list_p)
     list_p.set_defaults(func=cmd_list)
 
     alias = sub.add_parser("alias", allow_abbrev=False, formatter_class=raw,
@@ -1087,6 +1114,7 @@ def build_parser():
     alias.add_argument("alias", help="the alias")
     alias.add_argument("target", help="project name, parent/name or path")
     _store_options(alias)
+    common.add_plain(alias)
     alias.set_defaults(func=cmd_alias)
 
     unalias = sub.add_parser("unalias", allow_abbrev=False, formatter_class=raw,
@@ -1096,6 +1124,7 @@ def build_parser():
         epilog="example:\n  homerepo unalias gps")
     unalias.add_argument("alias", help="the alias")
     _store_options(unalias)
+    common.add_plain(unalias)
     unalias.set_defaults(func=cmd_unalias)
 
     remove = sub.add_parser("remove", allow_abbrev=False, formatter_class=raw,
@@ -1106,6 +1135,7 @@ def build_parser():
         epilog="examples:\n  homerepo remove dotfiles\n  homerepo remove ~/old/project --dry-run")
     remove.add_argument("project", help="name, alias, parent/name or path")
     _store_options(remove)
+    common.add_plain(remove)
     remove.set_defaults(func=cmd_remove)
     return parser
 
@@ -1115,6 +1145,8 @@ def main(argv):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace", newline="\n")
     args = build_parser().parse_args(argv)
+    global PRETTY
+    PRETTY = common.is_pretty(args.plain)
     try:
         return args.func(args)
     except HomerepoError as e:

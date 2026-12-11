@@ -61,6 +61,30 @@
       "detail": {
         "tickets": 3
       }
+    },
+    {
+      "at": "2026-12-11T10:50:00.572Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-aliases-from-store.md",
+        "03-implement/01-aliases-from-store/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-aliases-from-store"
+      }
+    },
+    {
+      "at": "2026-12-11T10:53:57.973Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-aliases-from-store/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-aliases-from-store",
+        "commit": "d69eac3"
+      }
     }
   ],
   "start_commit": "4989fd89ad53b1315213a2e91b7f19969568cbb4",
@@ -70,5 +94,6 @@
     "base_branch": "main",
     "branch_created_at": "2026-12-11T10:49:57.438Z",
     "pr_url": null
-  }
+  },
+  "ship_mode": "delegate"
 }

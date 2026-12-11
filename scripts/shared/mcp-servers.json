@@ -101,7 +101,6 @@
     {
       "name": "solidcraft",
       "description": "Model CAD designs with SolidCraft (headless, no window)",
-      "direct": true,
       "kind": "command",
       "command": { "windows": ["C:\\Program Files\\SolidCraft\\solidcraft-cli.exe", "C:\\Program Files\\ArtCraft\\SolidCraft\\solidcraft-cli.exe"], "linux": "solidcraft-cli" },
       "args": ["mcp", "--headless"],

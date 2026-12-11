@@ -141,3 +141,9 @@ Register-ArgumentCompleter -Native -CommandName p, inp, in -ScriptBlock {
         Sort-Object -Unique | Where-Object { $_ -like "$wordToComplete*" } |
         ForEach-Object { [System.Management.Automation.CompletionResult]::new($_) }
 }
+
+# claude-nightly: Claude Code with the gps nightly plugin build, on machines
+# that have it in ${DEV_DIR}/AICODE/gps-nightly.
+if ($env:DEV_DIR -and (Test-Path -LiteralPath (Join-Path $env:DEV_DIR "AICODE\gps-nightly"))) {
+    function claude-nightly { claude --plugin-dir (Join-Path $env:DEV_DIR "AICODE\gps-nightly") @args }
+}

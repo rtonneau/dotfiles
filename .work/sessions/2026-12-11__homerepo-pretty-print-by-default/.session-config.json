@@ -84,6 +84,30 @@
         "ticket": "01-output-helper",
         "commit": "ba91e99"
       }
+    },
+    {
+      "at": "2026-12-11T12:50:58.123Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-pretty-list-find.md",
+        "03-implement/02-pretty-list-find/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-pretty-list-find"
+      }
+    },
+    {
+      "at": "2026-12-11T12:53:46.183Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-pretty-list-find/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-pretty-list-find",
+        "commit": "47e16d9"
+      }
     }
   ],
   "start_commit": "9065f5c625955e9b6c3ba383d85f06621c98baed",

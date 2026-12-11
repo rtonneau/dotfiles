@@ -1,0 +1,74 @@
+{
+  "session_id": "2026-12-11__homerepo-list-and-remove",
+  "feature_name": "homerepo-list-and-remove",
+  "scratch_dir": ".scratch/tests/2026-12-11__homerepo-list-and-remove",
+  "created_at": "2026-12-11T10:39:13.844Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-11T10:39:13.844Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T10:46:39.587Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T10:46:39.740Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-11T10:49:57.180Z",
+      "event": "auto_started",
+      "phase": "plan",
+      "detail": {
+        "target": "finish",
+        "steps": "write:plan → ship → finish",
+        "shipMode": "delegate"
+      }
+    },
+    {
+      "at": "2026-12-11T10:49:57.438Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/homerepo-aliases-list-remove",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-11T10:49:57.459Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-aliases-from-store.md",
+        "02-plan/tickets/02-list.md",
+        "02-plan/tickets/03-alias-unalias-remove.md"
+      ],
+      "detail": {
+        "tickets": 3
+      }
+    }
+  ],
+  "start_commit": "4989fd89ad53b1315213a2e91b7f19969568cbb4",
+  "current_phase": "ship",
+  "git": {
+    "branch": "feat/homerepo-aliases-list-remove",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-11T10:49:57.438Z",
+    "pr_url": null
+  }
+}

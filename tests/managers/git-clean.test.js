@@ -306,9 +306,11 @@ test("cli: a project name runs in that project, from any folder", async () => {
   await pushedBranch(sb, "feat");
   await git(sb, await gh(sb), "push", "-q", "origin", "--delete", "feat");
   const cfg = path.join(sb.root, "projects.json");
-  fs.writeFileSync(cfg, JSON.stringify({ aliases: { gone: path.join(sb.root, "missing") } }));
+  fs.writeFileSync(cfg, JSON.stringify({}));
+  const store = path.join(sb.root, "store.md");
+  fs.writeFileSync(store, `## Aliases\n\n| Alias | Project |\n| --- | --- |\n| gone | \`${path.join(sb.root, "missing")}\` |\n`);
   const env = { ...sb.env, DEV_DIR: sb.root, PROJ_CONFIG: cfg, PROJ_CACHE_DIR: path.join(sb.root, "cache"),
-    PROJ_STORE: path.join(sb.root, "no-store.md"), DOTFILES_PRIVATE: path.join(sb.root, "no-overlay") };
+    PROJ_STORE: store, DOTFILES_PRIVATE: path.join(sb.root, "no-overlay") };
   const r = await sh(BASH, [GITX, "clean", "work"], { cwd: os.tmpdir(), env, input: "" });
   assert.equal(r.status, 0, out(r));
   assert.equal(await hasRef(sb, "refs/heads/feat"), false, "feat deleted in the project");

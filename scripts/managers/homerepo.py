@@ -55,10 +55,10 @@ and the PowerShell profile; ported from proj-find).
 Projects are the git repos under $DEV_DIR (down to "depth" levels, not
 descending into a repo; no scan when DEV_DIR is unset), the rows of this host's
 HOMEREPO table (<overlay>/homerepo/<hostname>-<user>/AGENTS.md, written by homerepo add),
-plus the "extra" folders and "aliases" of scripts/shared/projects.json (Project
-overrides). The scan is kept in scripts/shared/projects/<hostname>.json
+plus the "extra" folders of scripts/shared/projects.json (Project overrides).
+Aliases are the rows of the Aliases table (| Alias | Project |) of the same store AGENTS.md. The scan is kept in scripts/shared/projects/<hostname>.json
 (Project cache), one file per machine, with paths written as ${DEV_DIR}/... or
-~/... . An alias value is a path if it starts with ~, ${DEV_DIR}, / or a drive
+~/... . An alias target is a path if it starts with ~, ${DEV_DIR}, / or a drive
 letter; otherwise it is a project name (or parent/name), resolved against the
 repos above (never through another alias).
 
@@ -83,6 +83,7 @@ import time
 
 IS_WIN = os.name == "nt"
 TABLE_HEADER = re.compile(r"^\| *Path *\| *What it is *\| *Instructions *\|")
+ALIAS_HEADER = re.compile(r"^\| *Alias *\| *Project *\|")
 DEFAULT_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -182,10 +183,10 @@ def default_store():
     return store_path()
 
 
-def table_index(lines):
-    """Index of the projects table header in lines, or -1."""
+def table_index(lines, header=TABLE_HEADER):
+    """Index of the table header (default: the projects table) in lines, or -1."""
     for i, line in enumerate(lines):
-        if TABLE_HEADER.match(line):
+        if header.match(line):
             return i
     return -1
 
@@ -197,6 +198,20 @@ def table_cells(lines, header):
         parts = lines[i].split("|")
         yield i, (parts[1].strip().replace("`", "") if len(parts) > 1 else "")
         i += 1
+
+
+def alias_rows(lines):
+    """(alias, target) for each row of the Aliases table, backticks stripped."""
+    header = table_index(lines, ALIAS_HEADER)
+    if header < 0:
+        return []
+    out = []
+    for i, cell in table_cells(lines, header):
+        parts = lines[i].split("|")
+        target = parts[2].strip().replace("`", "") if len(parts) > 2 else ""
+        if cell and target:
+            out.append((cell, target))
+    return out
 
 
 # ============================================================================
@@ -235,7 +250,7 @@ class Finder:
         self.ignore = [_glob_re(g) for g in (config.get("ignore") or []) if g]
 
         if not self.dev_dir:
-            scanned = []   # no scan root: the extra folders, aliases and the HOMEREPO table are the list
+            scanned = []   # no scan root: the extra folders and the HOMEREPO table are the list
         elif refresh or not os.path.exists(cache_path):
             found = []
             self._scan(self.dev_dir, "", 1, found)
@@ -260,7 +275,7 @@ class Finder:
             p = self._expand(s.get("path", ""))
             if p:
                 self.repos.append((s.get("name", ""), p))
-        self.aliases = [(n, *self._resolve_alias(n, str(v))) for n, v in (config.get("aliases") or {}).items()]
+        self.aliases = [(n, *self._resolve_alias(n, v)) for n, v in alias_rows(self._store_lines())]
 
     def _expand(self, p):
         """Absolute forward-slash path of a ${DEV_DIR}/..., ~/... or plain path; None without DEV_DIR."""
@@ -300,14 +315,18 @@ class Finder:
             elif level < self.depth:
                 self._scan(full, child_rel, level + 1, out)
 
-    def _table_repos(self):
-        """Rows of this host's HOMEREPO table whose folder exists, repo or not."""
-        # Without the overlay (or without this host's store in it) the table is skipped silently.
+    def _store_lines(self):
+        """Lines of the store AGENTS.md (PROJ_STORE, else this host's); [] when there is none."""
+        # Without the overlay (or without this host's store in it) the tables are skipped silently.
         store = os.environ.get("PROJ_STORE") or os.path.join(store_path(self.host), "AGENTS.md")
         if not os.path.isfile(store):
             return []
         with open(store, encoding="utf-8") as f:
-            lines = f.read().splitlines()
+            return f.read().splitlines()
+
+    def _table_repos(self):
+        """Rows of this host's HOMEREPO table whose folder exists, repo or not."""
+        lines = self._store_lines()
         header = table_index(lines)
         if header < 0:
             return []
@@ -337,7 +356,7 @@ class Finder:
             return (p, None) if p else (None, f"alias '{n}' -> '{v}' needs DEV_DIR, which is not set.")
         hits = self.lookup(v)
         if not hits:
-            return None, f"alias '{n}' -> '{v}': no project named '{v}' (try --refresh, or fix it in {self.config_path})."
+            return None, f"alias '{n}' -> '{v}': no project named '{v}' (try --refresh, or fix the Aliases table of the store AGENTS.md)."
         if len(hits) > 1:
             return None, f"alias '{n}' -> '{v}' is ambiguous; use parent/name:\n" + "\n".join(f"  {native(h[1])}" for h in hits)
         return hits[0][1], None
@@ -408,6 +427,11 @@ Git repository; this file is a symlink into the private overlay repo
 | Path | What it is | Instructions |
 | --- | --- | --- |
 | `~/dotfiles` | Personal config and tooling for several machines (Windows, Linux, Raspberry Pi) | `~/dotfiles/AGENTS.md` |
+
+## Aliases
+
+| Alias | Project |
+| --- | --- |
 
 Add a row when a project is created. Read a project's own `AGENTS.md` before
 working in it; its rules win over this file.
@@ -825,7 +849,7 @@ def build_parser():
         help="resolve a project name to its folder",
         description="Resolves a project name (or parent/name, or an alias) to its folder: the git\n"
                     "repos under $DEV_DIR, the rows of this host's HOMEREPO table and the extra\n"
-                    "folders and aliases of scripts/shared/projects.json.",
+                    "folders of scripts/shared/projects.json; aliases are rows of the store's Aliases table.",
         epilog="examples:\n  homerepo find dotfiles\n  homerepo find B/alpha\n  homerepo find --list\n"
                "  homerepo find --refresh newrepo")
     find.add_argument("name", nargs="?", help="project name or parent/name")

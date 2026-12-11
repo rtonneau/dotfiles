@@ -65,11 +65,11 @@ How a local dev project is addressed from anywhere: the folder name of a git rep
 _Avoid_: project id, slug
 
 **Project overrides**:
-`scripts/shared/projects.json`: the committed extra folders, aliases and ignore globs that `homerepo find` adds to the scan.
+`scripts/shared/projects.json`: the committed extra folders and ignore globs that `homerepo find` adds to the scan (aliases are not here: see Project alias).
 _Avoid_: project registry, config
 
 **Project alias**:
-A short extra Project name defined in the Project overrides (`"gps": "grill-plan-ship"`). Its target is another Project name (resolved through the scan, so it works on every machine) or a path (`~/...`, `${DEV_DIR}/...`, absolute). An alias wins over a repo of the same name and never points at another alias.
+A short extra Project name, per user and device: a row of the Aliases table (`| Alias | Project |`) in this user's HOMEREPO store `AGENTS.md`, in the private overlay, changed with `homerepo alias` / `homerepo unalias`. Its target is another Project name or a path (`~/...`, `${DEV_DIR}/...`, absolute). An alias wins over a repo of the same name and never points at another alias. The aliases *of* a project are those whose target resolves to its folder.
 _Avoid_: shortcut, nickname
 
 **MCP hub**:

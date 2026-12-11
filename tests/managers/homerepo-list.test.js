@@ -19,10 +19,10 @@ function sandbox() {
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(store, { recursive: true });
   fs.writeFileSync(path.join(store, "AGENTS.md"), [
-    "| Path | What it is | Instructions |", "| --- | --- | --- |",
-    `| \`${fwd(path.join(dev, "alpha"))}\` | a | x |`,
-    `| \`${fwd(path.join(dev, "beta"))}\` | b | x |`,
-    `| \`${fwd(path.join(dev, "gone"))}\` | c | x |`, "",
+    "| Path | What it is | Instructions | GitHub |", "| --- | --- | --- | --- |",
+    `| \`${fwd(path.join(dev, "alpha"))}\` | a | x | https://github.com/own/alpha |`,
+    `| \`${fwd(path.join(dev, "beta"))}\` | b | x | |`,
+    `| \`${fwd(path.join(dev, "gone"))}\` | c | x | |`, "",
     "| Alias | Project |", "| --- | --- |", "| a1 | `alpha` |", "| a2 | `alpha` |", "| b | `beta` |", ""].join("\n"));
   return { root, dev, home, store, cache: path.join(root, "cache") };
 }
@@ -41,7 +41,21 @@ test("list prints every row with its aliases and marks a missing folder", () => 
   const r = run(sb, ["--store", sb.store]);
   assert.equal(r.status, 0, r.err);
   const d = fwd(sb.dev);
-  assert.deepEqual(r.lines, [`alpha\t${d}/alpha\ta1,a2`, `beta\t${d}/beta\tb`, `gone\t${d}/gone\t\t(missing)`]);
+  assert.deepEqual(r.lines, [`alpha\t${d}/alpha\ta1,a2\thttps://github.com/own/alpha`, `beta\t${d}/beta\tb\t`,
+    `gone\t${d}/gone\t\t\t(missing)`]);
+});
+
+test("a 3-column table still lists, with an empty GitHub field", () => {
+  const sb = sandbox();
+  const agents = path.join(sb.store, "AGENTS.md");
+  const old = fs.readFileSync(agents, "utf8").split("\n").map((l) => (l.startsWith("| Path") ? "| Path | What it is | Instructions |"
+    : l.startsWith("| --- | --- | --- | ---") ? "| --- | --- | --- |"
+    : l.startsWith("| `") && l.includes(" | x | ") ? l.replace(/ [^|]*\|$/, "") : l));
+  fs.writeFileSync(agents, old.join("\n"));
+  const r = run(sb, ["--store", sb.store]);
+  assert.equal(r.status, 0, r.err);
+  assert.equal(r.lines[0], `alpha\t${fwd(sb.dev)}/alpha\ta1,a2\t`);
+  assert.equal(run(sb, ["a1", "--store", sb.store], { MANAGER_ASSUME_TTY: "1", NO_COLOR: "1" }).lines.pop(), "github:  -");
 });
 
 test("list <alias> prints the path then its aliases", () => {
@@ -87,10 +101,10 @@ test("pretty list prints a header and aligned columns", () => {
   const d = fwd(sb.dev), w = `${d}/alpha`.length;
   const pad = (s, n) => s + " ".repeat(n - s.length);
   assert.deepEqual(r.lines, [
-    `NAME   ${pad("PATH", w)}  ALIASES`,
-    `alpha  ${d}/alpha  a1, a2`,
+    `NAME   ${pad("PATH", w)}  ${pad("ALIASES", 7)}  GITHUB`,
+    `alpha  ${d}/alpha  ${pad("a1, a2", 7)}  https://github.com/own/alpha`,
     `beta   ${pad(`${d}/beta`, w)}  b`,
-    `gone   ${pad(`${d}/gone`, w)}           (missing)`,
+    `gone   ${pad(`${d}/gone`, w)}  ${" ".repeat(7)}  ${" ".repeat(28)}  (missing)`,
   ]);
 });
 
@@ -98,7 +112,7 @@ test("pretty list <project> prints labeled fields", () => {
   const sb = sandbox();
   const r = run(sb, ["a1", "--store", sb.store], PRETTY);
   assert.equal(r.status, 0, r.err);
-  assert.deepEqual(r.lines, ["name:    alpha", `path:    ${fwd(sb.dev)}/alpha`, "aliases: a1, a2"]);
+  assert.deepEqual(r.lines, ["name:    alpha", `path:    ${fwd(sb.dev)}/alpha`, "aliases: a1, a2", "github:  https://github.com/own/alpha"]);
 });
 
 test("pretty list colors the header unless NO_COLOR", () => {

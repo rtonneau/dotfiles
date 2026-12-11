@@ -18,7 +18,7 @@ const ALLOW = [
   { file: "git/.gitconfig", pattern: /git@github\.com/, reason: "ssh remote user, not a mailbox" },
 ];
 
-const OK_EMAIL = [/^r\.tonneau@protonmail\.com$/i, /@users\.noreply\.github\.com$/i, /^noreply@anthropic\.com$/i,
+const OK_EMAIL = [/^r\.tonneau@protonmail\.com$/i, /^(?:git|tok)@github\.com$/i, /@users\.noreply\.github\.com$/i, /^noreply@anthropic\.com$/i,
   /@example\.com$/i, /@example\.org$/i];
 const OK_USER = new Set(["you", "me", "<user>", "user", "runner"]);
 

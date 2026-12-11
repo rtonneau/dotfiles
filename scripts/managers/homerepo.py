@@ -45,8 +45,12 @@ point an agent at projects anywhere on the device (ported from homerepo-add).
 Run it at a project root, or pass a path. --desc wins over text found in the
 project and updates the description of a row that already exists. --scan lists
 the projects known to homerepo find that are not in the table; --yes adds them.
-Only the rows of the table headed "| Path | What it is | Instructions |" are
-touched. A row is identified by its path; paths are written as ~/..., as
+Only the rows of the table headed "| Path | What it is | Instructions | GitHub |" are
+touched. The GitHub cell is the full URL (https://github.com/owner/repo) of the folder's
+origin remote, empty when there is none or it is not on github.com; add fills it for a new row
+and refreshes it on an existing one. A store with the old 3-column header still works, and the first
+add, alias, unalias or remove on it adds the GitHub column (an "upgrade" line) and fills it for
+every row whose folder exists. A row is identified by its path; paths are written as ~/..., as
 ${DEV_DIR}/... or absolute, always with forward slashes. A description found in
 the project is its first paragraph, cut to 160 chars.
 A change is committed and pushed in the overlay repo: only the store's AGENTS.md goes into the
@@ -75,11 +79,12 @@ repos above (never through another alias).
 
 homerepo list: show this device's HOMEREPO table with its aliases (the rows of the
 Aliases table that resolve to the same folder).
-  homerepo list              one line per table row: name, path, aliases joined by ","
-                             (tab-separated; "(missing)" ends a row whose folder is gone);
-                             Pretty: NAME, PATH and ALIASES columns, aliases joined by ", "
+  homerepo list              one line per table row: name, path, aliases joined by ",", GitHub URL
+                             (tab-separated; empty when the project has none; "(missing)" ends a
+                             row whose folder is gone); Pretty: NAME, PATH, ALIASES and GITHUB
+                             columns, aliases joined by ", "
   homerepo list <project>    a name, alias, parent/name or path: its path, then one alias per line;
-                             Pretty: name:, path: and aliases: fields ("-" when no alias)
+                             Pretty: name:, path:, aliases: and github: fields ("-" when none)
 Without the overlay or a table, list prints nothing (exit 0). An unknown or ambiguous
 project exits 1 with find's message. --store DIR reads another store folder.
 
@@ -505,6 +510,16 @@ def cmd_list(args):
     def aliases_of(path):
         return [n for n, p, err in finder.aliases if not err and same_path(p, _strip(path))]
 
+    def github_of(path):
+        """The GitHub cell of the table row for path, "" when there is none."""
+        lines = finder._store_lines()
+        header = table_index(lines)
+        for i, cell in (table_cells(lines, header) if header >= 0 else []):
+            if cell and same_path(_strip(finder._expand(cell) or ""), _strip(path)):
+                cells = row_cells(lines[i])
+                return cells[3] if len(cells) > 3 else ""
+        return ""
+
     if args.project:
         # shortcut: a path is not checked against the table; any folder path is accepted.
         if _IS_PATH.match(args.project) or args.project.startswith("."):
@@ -516,7 +531,7 @@ def cmd_list(args):
             path = finder.resolve(args.project)
         if PRETTY:
             fields = [("name", os.path.basename(path)), ("path", path),
-                      ("aliases", ", ".join(aliases_of(path)) or "-")]
+                      ("aliases", ", ".join(aliases_of(path)) or "-"), ("github", github_of(path) or "-")]
             for line in common.fields(fields):
                 say(line)
             return 0
@@ -529,13 +544,15 @@ def cmd_list(args):
     if header < 0:
         return 0
     rows = []
-    for _, cell in table_cells(lines, header):
+    for i, cell in table_cells(lines, header):
         p = finder._expand(cell) if cell else None
         if not p:
             continue
-        row = [os.path.basename(p), native(p), (", " if PRETTY else ",").join(aliases_of(p))]
+        cells = row_cells(lines[i])
+        row = [os.path.basename(p), native(p), (", " if PRETTY else ",").join(aliases_of(p)),
+               cells[3] if len(cells) > 3 else ""]
         rows.append(row if os.path.exists(p) else row + [("(missing)", "red")])
-    for line in common.table(rows, ("NAME", "PATH", "ALIASES"), PRETTY):
+    for line in common.table(rows, ("NAME", "PATH", "ALIASES", "GITHUB"), PRETTY):
         say(line)
     return 0
 
@@ -552,9 +569,9 @@ Git repository; this file is a symlink into the private overlay repo
 
 ## Projects
 
-| Path | What it is | Instructions |
-| --- | --- | --- |
-| `~/dotfiles` | Personal config and tooling for several machines (Windows, Linux, Raspberry Pi) | `~/dotfiles/AGENTS.md` |
+| Path | What it is | Instructions | GitHub |
+| --- | --- | --- | --- |
+| `~/dotfiles` | Personal config and tooling for several machines (Windows, Linux, Raspberry Pi) | `~/dotfiles/AGENTS.md` | |
 
 ## Aliases
 
@@ -737,7 +754,7 @@ class Adder:
             self.lines.pop()
         self.header = table_index(self.lines)
         if self.header < 0:
-            raise HomerepoError(f"no projects table in {self.agents} (header: | Path | What it is | Instructions |)")
+            raise HomerepoError(f"no projects table in {self.agents} (header: | Path | What it is | Instructions | GitHub |)")
         self.home = fwd(_real(home_dir())).rstrip("/")
         dev = os.environ.get("DEV_DIR", "")
         self.dev = fwd(dev).rstrip("/") if dev else ""

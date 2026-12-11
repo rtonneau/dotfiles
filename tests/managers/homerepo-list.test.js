@@ -69,3 +69,10 @@ test("list without the overlay prints nothing", () => {
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(r.lines, []);
 });
+
+test("list of a ${DEV_DIR} path without DEV_DIR exits 1 with a message", () => {
+  const sb = sandbox();
+  const r = run(sb, ["${DEV_DIR}/alpha", "--store", sb.store], { DEV_DIR: "" });
+  assert.equal(r.status, 1);
+  assert.match(r.err, /homerepo list: .*DEV_DIR/);
+});

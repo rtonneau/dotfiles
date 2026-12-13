@@ -3,6 +3,7 @@
 Usage:
   machine set [--dev-dir PATH] [--g4-root PATH] [--studies-root PATH] [--dry-run]
   machine pwsh-profile [--target FILE] [--update] [--dry-run]
+  machine sync [--dry-run]
   machine conda draft --name NAME [--out-dir DIR] [--force] [--dry-run]
   machine conda restore [--name NAME[,NAME]] [--spec-dir DIR] [--update | --reinstall]
                         [--fix-channels] [--dry-run]
@@ -27,6 +28,15 @@ identical block is left alone; a different block is shown as a diff and replaced
 only with --update (exit 1 otherwise). A profile that is a link to the repo file is
 left alone. The previous profile is moved to <file>.bak.<timestamp> before a change.
 
+machine sync: bring this machine up to date after the repos changed elsewhere. First
+`git pull --ff-only` in this dotfiles repo and in the private overlay ($DOTFILES_PRIVATE,
+else ~/dotfiles-private; skipped with a note when absent). A repo with uncommitted
+changes, or one that cannot fast-forward, stops the run with [FAIL] before any re-wire
+step (exit 1). Then re-runs the idempotent wiring steps: bootstrap (bootstrap.ps1 on
+Windows, bootstrap.sh elsewhere: links new config files), `ai bootstrap` (Claude Code
+and Codex) and `homerepo link` (only when the overlay exists). --dry-run pulls nothing
+and passes --dry-run to every step.
+
 machine conda draft: draft the Env spec <out-dir>/<name>.yml of an existing conda env
 (ported from conda-draft-env): conda deps from `conda env export --from-history`, PyPI
 deps from `conda list --json` + `pip freeze` (only the directly requested ones). The
@@ -43,7 +53,10 @@ its file name. Stops early when a .condarc lists the `defaults` channel, unless
 Test hooks: MACHINE_USER_ENV (a JSON file used instead of the Windows User-scope
 environment, HKCU\\Environment; no WM_SETTINGCHANGE broadcast then),
 MACHINE_CHECK_ENV (validator command run instead of claude/hooks/check-env(.ps1): a
-JSON array of arguments, or a shell-style command line).
+JSON array of arguments, or a shell-style command line), MACHINE_SYNC_REPO (the dotfiles
+repo pulled by machine sync instead of this one), MACHINE_SYNC_STEP (a command prefix,
+JSON array or command line, run as <prefix> <step> <args...> instead of each re-wire step;
+step is bootstrap, ai or homerepo), DOTFILES_PRIVATE (the overlay; also a real setting).
 
 Exit codes: 0 ok, 1 failed, 2 bad usage or refused.
 """
@@ -1038,6 +1051,89 @@ def cmd_conda_restore(args):
     return restore_envs(spec_dir, args.name, args.update, args.reinstall, args.fix_channels, args.dry_run)
 
 
+
+# ============================================================================
+# machine sync
+# ============================================================================
+
+def _git(repo, *args):
+    from common import program_argv
+    r = subprocess.run(program_argv("git", ["-C", repo, *args]), capture_output=True, text=True)
+    return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
+
+
+def sync_overlay_dir():
+    return os.environ.get("DOTFILES_PRIVATE") or os.path.join(os.path.expanduser("~"), "dotfiles-private")
+
+
+def _check_pullable(name, repo):
+    """Raise MachineError when repo is dirty."""
+    code, out, err = _git(repo, "status", "--porcelain")
+    if code != 0:
+        raise MachineError(f"[FAIL] {name} ({repo}): not a git repo: {err}")
+    if out:
+        raise MachineError(f"[FAIL] {name} ({repo}) has uncommitted changes: commit or stash them, then run again")
+
+
+def _pull(name, repo, dry_run):
+    if dry_run:
+        tag("DRY", f"would: git -C {repo} pull --ff-only")
+        return
+    code, out, err = _git(repo, "pull", "--ff-only")
+    if code != 0:
+        raise MachineError(f"[FAIL] {name} ({repo}) cannot fast-forward: {err or out}")
+    tag("OK", f"{name} pulled: {out.splitlines()[-1] if out else 'done'}")
+
+
+def _step_argv(step, args):
+    override = os.environ.get("MACHINE_SYNC_STEP")
+    if override:
+        prefix = json.loads(override) if override.lstrip().startswith("[") else shlex.split(override)
+        return prefix + [step] + args
+    runner = os.path.join(REPO_DIR, "scripts", "managers", "run.py")
+    if step == "bootstrap":
+        if IS_WIN:
+            shell = shutil.which("pwsh") or shutil.which("powershell") or "powershell"
+            flags = ["-DryRun"] if "--dry-run" in args else []
+            return [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                    os.path.join(REPO_DIR, "bootstrap.ps1"), *flags]
+        return ["bash", os.path.join(REPO_DIR, "bootstrap.sh"), *args]
+    return [sys.executable, "-I", runner, step, *args]
+
+
+def _run_step(label, step, args):
+    argv = _step_argv(step, args)
+    tag("RUN", label)
+    sys.stdout.flush()
+    code = subprocess.run(argv).returncode
+    if code != 0:
+        raise MachineError(f"[FAIL] {label} exited with {code}")
+
+
+def cmd_sync(args):
+    dry = args.dry_run
+    flag = ["--dry-run"] if dry else []
+    repo = os.environ.get("MACHINE_SYNC_REPO") or REPO_DIR
+    overlay = sync_overlay_dir()
+    repos = [("dotfiles", repo)]
+    if os.path.isdir(overlay):
+        repos.append(("private overlay", overlay))
+    else:
+        tag("NOTE", f"no private overlay at {overlay}: skipped")
+    for name, path in repos:
+        _check_pullable(name, path)
+    for name, path in repos:
+        _pull(name, path, dry)
+    _run_step("bootstrap (links)", "bootstrap", flag)
+    _run_step("ai bootstrap", "ai", ["bootstrap", *flag])
+    if len(repos) > 1:
+        _run_step("homerepo link", "homerepo", ["link", *flag])
+    else:
+        tag("SKIP", "homerepo link: no private overlay")
+    tag("OK", "sync done" + (" (dry run: nothing changed)" if dry else "; restart your shell and VS Code"))
+    return 0
+
+
 # ============================================================================
 # CLI
 # ============================================================================
@@ -1051,7 +1147,7 @@ def build_parser():
     parser = argparse.ArgumentParser(allow_abbrev=False, prog="machine", formatter_class=raw,
                                      description="Machine setup: dev environment variables, "
                                                  "PowerShell profile, conda envs.")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{set,pwsh-profile,conda}")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{set,pwsh-profile,sync,conda}")
 
     s = sub.add_parser("set", allow_abbrev=False, formatter_class=raw,
         help="define DEV_DIR (Windows: also G4_ROOT, STUDIES_ROOT) and validate them",
@@ -1079,6 +1175,15 @@ def build_parser():
     p.add_argument("--update", action="store_true", help="replace an outdated block")
     _dry_run(p)
     p.set_defaults(func=cmd_pwsh_profile)
+
+    y = sub.add_parser("sync", allow_abbrev=False, formatter_class=raw,
+        help="pull dotfiles and the private overlay, then re-run bootstrap, ai bootstrap, homerepo link",
+        description="git pull --ff-only in this repo and the private overlay (refused when one has\n"
+                    "uncommitted changes or cannot fast-forward), then bootstrap, ai bootstrap and\n"
+                    "homerepo link. Run it after the repos changed on another machine.",
+        epilog="examples:\n  machine sync --dry-run\n  machine sync")
+    _dry_run(y, "pull nothing; pass --dry-run to every step")
+    y.set_defaults(func=cmd_sync)
 
     c = sub.add_parser("conda", allow_abbrev=False, formatter_class=raw,
         help="draft and restore Env specs of conda envs (Windows only)",

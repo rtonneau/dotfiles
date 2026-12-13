@@ -1,0 +1,179 @@
+{
+  "session_id": "2026-12-13__readme-less-dense-with-agent-setup-prompt",
+  "feature_name": "readme-less-dense-with-agent-setup-prompt",
+  "scratch_dir": ".scratch/tests/2026-12-13__readme-less-dense-with-agent-setup-prompt",
+  "created_at": "2026-12-13T14:22:10.328Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-13T14:22:10.328Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-13T14:24:19.880Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2026-12-13T14:24:31.755Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-13T14:24:34.131Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-13T14:24:56.723Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "docs/readme-agent-setup-machine-sync",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-13T14:24:56.744Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-machine-sync.md",
+        "02-plan/tickets/02-agent-setup-runbook.md",
+        "02-plan/tickets/03-readme-trim.md"
+      ],
+      "detail": {
+        "tickets": 3
+      }
+    },
+    {
+      "at": "2026-12-13T14:25:01.246Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-machine-sync.md",
+        "03-implement/01-machine-sync/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-machine-sync"
+      }
+    },
+    {
+      "at": "2026-12-13T14:28:20.075Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-machine-sync/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-machine-sync",
+        "commit": "66ba867"
+      }
+    },
+    {
+      "at": "2026-12-13T14:28:24.146Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-agent-setup-runbook.md",
+        "03-implement/02-agent-setup-runbook/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-agent-setup-runbook"
+      }
+    },
+    {
+      "at": "2026-12-13T14:31:32.416Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-agent-setup-runbook/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-agent-setup-runbook",
+        "commit": "66b0aed"
+      }
+    },
+    {
+      "at": "2026-12-13T14:31:32.899Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-readme-trim.md",
+        "03-implement/03-readme-trim/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-readme-trim"
+      }
+    },
+    {
+      "at": "2026-12-13T14:33:53.149Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/03-readme-trim/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-readme-trim",
+        "commit": "7afe77c"
+      }
+    },
+    {
+      "at": "2026-12-13T14:33:57.508Z",
+      "event": "changelog_written",
+      "phase": "finish-pending",
+      "detail": {
+        "bump": "minor"
+      }
+    },
+    {
+      "at": "2026-12-13T14:34:04.416Z",
+      "event": "pr_opened",
+      "phase": "finish-pending",
+      "detail": {
+        "url": "https://github.com/rtonneau/dotfiles/pull/4"
+      }
+    },
+    {
+      "at": "2026-12-13T14:33:57.891Z",
+      "event": "session_finished",
+      "phase": "finished",
+      "files": [
+        "INDEX.md"
+      ]
+    }
+  ],
+  "start_commit": "abc6dd7b021178f3a2e66109f475f8f5d1361520",
+  "current_phase": "finished",
+  "git": {
+    "branch": "docs/readme-agent-setup-machine-sync",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-13T14:24:56.723Z",
+    "pr_url": "https://github.com/rtonneau/dotfiles/pull/4"
+  },
+  "ship_mode": "inline",
+  "changelog": {
+    "bump": "minor",
+    "floor": "minor",
+    "reason": null,
+    "bullets": 3,
+    "path": ".work/changelog/2026-12-13__readme-less-dense-with-agent-setup-prompt.md",
+    "written_at": "2026-12-13T14:33:57.501Z"
+  },
+  "finished_at": "2026-12-13T14:33:57.891Z"
+}

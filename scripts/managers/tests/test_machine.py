@@ -640,3 +640,93 @@ def test_registry_set_writes_reg_sz_and_survives_a_failed_broadcast(monkeypatch,
     machine.RegistryUserEnv().set("DEV_DIR", "D:/DEV")
     assert written == [("DEV_DIR", 1, "D:/DEV")]
     assert "[WARN] DEV_DIR saved, but the WM_SETTINGCHANGE broadcast failed" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- machine sync
+
+import subprocess  # noqa: E402
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
+
+
+def _clone_pair(tmp_path, name):
+    """A bare origin with one commit and a clone of it; returns (origin, clone)."""
+    origin = tmp_path / f"{name}.git"
+    seed = tmp_path / f"{name}-seed"
+    clone = tmp_path / name
+    _git(tmp_path, "init", "--bare", "-q", str(origin))
+    _git(tmp_path, "clone", "-q", str(origin), str(seed))
+    for repo in (seed,):
+        _git(repo, "config", "user.email", "t@example.com")
+        _git(repo, "config", "user.name", "t")
+    (seed / "a.txt").write_text("1")
+    _git(seed, "add", "a.txt")
+    _git(seed, "commit", "-q", "-m", "one")
+    _git(seed, "push", "-q", "origin", "HEAD")
+    _git(tmp_path, "clone", "-q", str(origin), str(clone))
+    (seed / "a.txt").write_text("2")
+    _git(seed, "commit", "-q", "-am", "two")
+    _git(seed, "push", "-q", "origin", "HEAD")
+    return seed, clone
+
+
+@pytest.fixture
+def sync_env(tmp_path, monkeypatch):
+    _, repo = _clone_pair(tmp_path, "dotfiles")
+    _, overlay = _clone_pair(tmp_path, "dotfiles-private")
+    log = tmp_path / "steps.log"
+    stub = tmp_path / "stub.py"
+    stub.write_text("import sys\nopen(sys.argv[1], 'a').write(' '.join(sys.argv[2:]) + '\\n')\n")
+    monkeypatch.setenv("MACHINE_SYNC_REPO", str(repo))
+    monkeypatch.setenv("DOTFILES_PRIVATE", str(overlay))
+    monkeypatch.setenv("MACHINE_SYNC_STEP", json.dumps([sys.executable, str(stub), str(log)]))
+    return argparse.Namespace(repo=repo, overlay=overlay, log=log)
+
+
+def _steps(env):
+    return env.log.read_text().splitlines() if env.log.exists() else []
+
+
+def test_sync_pulls_both_repos_then_rewires(sync_env, capsys):
+    assert machine.main(["sync"]) == 0
+    assert (sync_env.repo / "a.txt").read_text() == "2"
+    assert (sync_env.overlay / "a.txt").read_text() == "2"
+    assert _steps(sync_env) == ["bootstrap", "ai bootstrap", "homerepo link"]
+    assert "[OK] sync done" in capsys.readouterr().out
+
+
+def test_sync_dry_run_pulls_nothing(sync_env, capsys):
+    assert machine.main(["sync", "--dry-run"]) == 0
+    assert (sync_env.repo / "a.txt").read_text() == "1"
+    assert _steps(sync_env) == ["bootstrap --dry-run", "ai bootstrap --dry-run", "homerepo link --dry-run"]
+    assert "would: git -C" in capsys.readouterr().out
+
+
+def test_sync_refuses_dirty_overlay(sync_env, capsys):
+    (sync_env.overlay / "a.txt").write_text("local edit")
+    assert machine.main(["sync"]) == 1
+    err = capsys.readouterr().err
+    assert "[FAIL] private overlay" in err and "uncommitted changes" in err
+    assert (sync_env.repo / "a.txt").read_text() == "1"  # nothing pulled
+    assert _steps(sync_env) == []
+
+
+def test_sync_refuses_diverged_repo(sync_env, capsys):
+    _git(sync_env.repo, "config", "user.email", "t@example.com")
+    _git(sync_env.repo, "config", "user.name", "t")
+    (sync_env.repo / "b.txt").write_text("x")
+    _git(sync_env.repo, "add", "b.txt")
+    _git(sync_env.repo, "commit", "-q", "-m", "local")
+    assert machine.main(["sync"]) == 1
+    assert "cannot fast-forward" in capsys.readouterr().err
+    assert _steps(sync_env) == []
+
+
+def test_sync_without_overlay_skips_homerepo(sync_env, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("DOTFILES_PRIVATE", str(tmp_path / "absent"))
+    assert machine.main(["sync"]) == 0
+    assert _steps(sync_env) == ["bootstrap", "ai bootstrap"]
+    out = capsys.readouterr().out
+    assert "no private overlay" in out

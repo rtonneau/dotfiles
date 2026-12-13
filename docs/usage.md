@@ -6,8 +6,10 @@
 
 - **Change a setting:** edit it in VS Code or in your profile as usual. The
   link writes straight into this repo; review with `git diff` and commit.
-- **Get updates on another machine:** `git -C ~/dotfiles pull`. The links pick
-  up the changes; restart VS Code and your shell.
+- **Get updates on another machine:** `machine sync --dry-run`, then
+  `machine sync`. It pulls `~/dotfiles` and the private overlay (fast-forward
+  only; it stops if either has uncommitted changes), then re-runs bootstrap (new
+  links), `ai bootstrap` and `homerepo link`. Restart VS Code and your shell.
 - **Add a new config file:** put it in the repo and add one line to the link
   list in each installer. In `bootstrap.ps1` that's the `$Links` array; in
   `bootstrap.sh`, the `link_one` calls. Run a dry run, then apply.

@@ -2,9 +2,35 @@
 
 # Install, undo and try
 
+## Platforms
+
+| Platform | Installer | Needs |
+|---|---|---|
+| **Windows** | `setup.ps1`, `bootstrap.ps1` | Windows PowerShell 5.1 or PowerShell 7, Developer Mode (or an admin shell) |
+| **Linux, Raspberry Pi, Git Bash** | `setup.sh`, `bootstrap.sh` | bash 3.2 or newer, `git` |
+| **macOS** | `setup.sh`, `bootstrap.sh` | has a macOS branch that has **never been run on macOS**: treat it as untested |
+
+## What the installers link
+
+Both installers create the symlinks below. On Linux and macOS, `bootstrap.sh`
+keeps your `~/.bashrc` and appends one line that sources `shell/.bashrc` instead of
+linking it. Because they are links, not copies, editing a config in your profile
+edits the file in this repo, and a `git pull` updates your profile.
+
+| Repo file | Linked to | Notes |
+|---|---|---|
+| `.vscode/settings.json` | VS Code user `settings.json` | Windows: `%APPDATA%\Code\User`; Linux: `~/.config/Code/User`; macOS: `~/Library/Application Support/Code/User`. `bootstrap.sh` skips it when VS Code isn't installed |
+| `shell/.bashrc` | `~/.bashrc` | Windows (both installers): replaces the whole file. Linux, macOS: sourced from your existing `~/.bashrc` |
+| `git/.gitconfig` | `~/.gitconfig` | Holds the public identity of the author; includes `~/.gitconfig.windows` and `~/.gitconfig.local` when present |
+| `git/.gitconfig.windows` | `~/.gitconfig.windows` | Windows only: `sshCommand` (put `safe.directory` entries in `~/.gitconfig.local`) |
+| `git/.gitignore_global` | `~/.gitignore_global` | Global ignore patterns |
+| `ssh/config` | `~/.ssh/config` | Only key names, no key material; `bootstrap.sh` sets mode 600 |
+| `shell/Microsoft.PowerShell_profile.ps1` | `<Documents>\PowerShell\Microsoft.PowerShell_profile.ps1` | Windows only (`bootstrap.ps1`); `<Documents>` is your Documents folder |
+| `<overlay>/git/.gitconfig.local` | `~/.gitconfig.local` | Only when the [private overlay](../SETUP.md#3-the-private-overlay) has one |
+
 ## What else the installers do
 
-Beyond the links in the [README table](../README.md#what-you-get):
+Beyond the links above:
 
 - **`bootstrap.ps1`** adds `~/dotfiles/bin` (the Manager launchers `ai`, `homerepo`, `machine`, `g4`, `gitx`, `ocr`) to your user `PATH`, then runs
   the Geant4 doctor in report-only mode. On Linux and macOS, `shell/.bashrc` puts `~/dotfiles/bin` on `PATH` (not in Git Bash on Windows, where `bin/` comes from the Windows `PATH`).

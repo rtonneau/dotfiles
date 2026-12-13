@@ -84,6 +84,30 @@
         "ticket": "01-machine-sync",
         "commit": "66ba867"
       }
+    },
+    {
+      "at": "2026-12-13T14:28:24.146Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-agent-setup-runbook.md",
+        "03-implement/02-agent-setup-runbook/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-agent-setup-runbook"
+      }
+    },
+    {
+      "at": "2026-12-13T14:31:32.416Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/02-agent-setup-runbook/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-agent-setup-runbook",
+        "commit": "66b0aed"
+      }
     }
   ],
   "start_commit": "abc6dd7b021178f3a2e66109f475f8f5d1361520",

@@ -5,6 +5,7 @@ for the overview, or [`SETUP.md`](../SETUP.md) to set up a new machine.
 
 | Guide | What is in it |
 |---|---|
+| [Set up with a coding agent](agent-setup.md) | Runbook for Claude Code, Codex or another agent: install, create the private overlay repo, wire everything, keep machines in sync |
 | [Install, undo and try](install.md) | What the installers do, prerequisites, `bootstrap` options, exit codes, backups, undo, a trial run in a throwaway home |
 | [Daily use](usage.md) | Change a setting, update another machine, add a config file, projects by name |
 | [Claude Code and Codex](claude-code.md) | `ai bootstrap`, plugins and skills, the status line, MCP servers, the MCP hub, ArtCraft apps |

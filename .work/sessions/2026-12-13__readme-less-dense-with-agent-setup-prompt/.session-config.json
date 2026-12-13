@@ -1,0 +1,73 @@
+{
+  "session_id": "2026-12-13__readme-less-dense-with-agent-setup-prompt",
+  "feature_name": "readme-less-dense-with-agent-setup-prompt",
+  "scratch_dir": ".scratch/tests/2026-12-13__readme-less-dense-with-agent-setup-prompt",
+  "created_at": "2026-12-13T14:22:10.328Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-13T14:22:10.328Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-13T14:24:19.880Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2026-12-13T14:24:31.755Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-13T14:24:34.131Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-13T14:24:56.723Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "docs/readme-agent-setup-machine-sync",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-13T14:24:56.744Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-machine-sync.md",
+        "02-plan/tickets/02-agent-setup-runbook.md",
+        "02-plan/tickets/03-readme-trim.md"
+      ],
+      "detail": {
+        "tickets": 3
+      }
+    }
+  ],
+  "start_commit": "abc6dd7b021178f3a2e66109f475f8f5d1361520",
+  "current_phase": "ship",
+  "git": {
+    "branch": "docs/readme-agent-setup-machine-sync",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-13T14:24:56.723Z",
+    "pr_url": null
+  }
+}

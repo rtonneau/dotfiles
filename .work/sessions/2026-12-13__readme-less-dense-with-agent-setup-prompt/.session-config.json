@@ -108,10 +108,34 @@
         "ticket": "02-agent-setup-runbook",
         "commit": "66b0aed"
       }
+    },
+    {
+      "at": "2026-12-13T14:31:32.899Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/03-readme-trim.md",
+        "03-implement/03-readme-trim/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-readme-trim"
+      }
+    },
+    {
+      "at": "2026-12-13T14:33:53.149Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/03-readme-trim/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "03-readme-trim",
+        "commit": "7afe77c"
+      }
     }
   ],
   "start_commit": "abc6dd7b021178f3a2e66109f475f8f5d1361520",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "docs/readme-agent-setup-machine-sync",
     "base_branch": "main",

@@ -171,7 +171,7 @@ function git(cwd, ...args) {
 function gitSetup() {
   const s = setup();
   const remote = path.join(s.root, "remote.git"), repo = path.join(s.root, "repo");
-  git(s.root, "init", "-q", "--bare", remote);
+  git(s.root, "init", "-q", "--bare", "-b", "main", remote);
   git(s.root, "init", "-q", "-b", "main", repo);
   const store = path.join(repo, "homerepo", "dev-x");
   fs.mkdirSync(store, { recursive: true });

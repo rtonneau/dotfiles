@@ -92,7 +92,7 @@ docstring at the top of each module.
 | [**`homerepo`**](scripts/managers/homerepo.py) | Per-device router of all projects; `p <name>` jumps to one |
 | [**`machine`**](scripts/managers/machine.py) | Dev variables (`DEV_DIR`, `G4_ROOT`, `STUDIES_ROOT`), `machine sync`, PowerShell profile, conda envs |
 | [**`g4`**](scripts/managers/g4.py) | Geant4 on Windows: `g4 build`, `g4 doctor` |
-| [**`gitx`**](scripts/managers/gitx.py) | `gitx clean` (tidy branches after merges), `gitx push` (alias `gpq`) |
+| [**`gitx`**](scripts/managers/gitx.py) | `gitx clean` (tidy branches after merges), `gitx push` (alias `gpq`), `gitx release` (gps release from the shell) |
 | [**`ocr`**](scripts/managers/ocr.py) | PDF to markdown and audio transcription with Mistral |
 
 ## Documentation

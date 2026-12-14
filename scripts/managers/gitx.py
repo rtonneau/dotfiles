@@ -1,9 +1,11 @@
-"""Manager "gitx": Git helpers: branch cleanup and quick commit and push.
+"""Manager "gitx": Git helpers: branch cleanup, quick commit and push, gps release.
 
 Usage:
   gitx clean [<project>] [--dry-run] [--force] [--skip-tags] [--remote <name>]
              [--main-branch <name>] [--confirm]
   gitx push [<message>] [--dry-run] [--remote <name>]
+  gitx release [<project>] [--version X.Y.Z] [--push] [--publish]
+               [--approve-post-bump] [--json] [--dry-run]
 
 gitx clean: make local branches and tags match the remote after PRs are
 merged on GitHub (ported from git-clean / git-clean.ps1).
@@ -52,7 +54,34 @@ It works on the branch you are on and never switches or creates branches. On
 a detached HEAD it stops. Nothing to commit but unpushed commits: it only
 pushes. Nothing at all: it says so and exits 0.
 
+gitx release: run the release action of the grill-plan-ship (gps) plugin
+from the command line, the same release.js that /gps release runs. It is a
+thin pass-through: it asks nothing and checks no flag combination;
+release.js does (clean tree, base branch up to date, ...).
+
+1. Finds release.js (skills/gps/scripts/release.js of the installed plugin):
+   the installPath of grill-plan-ship@grill-plan-ship in Claude's
+   installed_plugins.json (CLAUDE_CONFIG_DIR, default ~/.claude, then
+   plugins/), else the highest version folder of Codex's cache
+   (CODEX_HOME, default ~/.codex, then
+   plugins/cache/grill-plan-ship/grill-plan-ship/<version>/). Neither: [FAIL]
+   with the hint "ai plugins install gps", exit 1.
+2. Runs node <release.js> <flags> in the project folder and exits with its
+   exit code. The flags are forwarded as given:
+     (none)               prints the suggested version and Candidates; changes nothing
+     --version X.Y.Z      cuts the version: CHANGELOG, version files, commit, tag
+     --push               pushes the commit and tag, creates the GitHub Release by policy
+     --publish            cuts (the suggested version, or --version) and pushes
+     --approve-post-bump  approves the post-bump commands release.js listed
+     --json               one JSON object instead of text
+   --dry-run prints the command it would run, then runs only the read-only
+   preview (no action flag; --json kept).
+
+<project> is a project name (see homerepo find); default: the current folder.
+
 Exit codes: 0 ok, 1 a git command or check failed, 2 bad usage or refused.
+gitx release exits with release.js's code (1 failed, 2 usage), or 1 when
+release.js or node can't be found or started.
 """
 from __future__ import annotations
 
@@ -61,8 +90,11 @@ import os
 import subprocess
 import sys
 
+import json
+import re
+
 import homerepo
-from common import add_dry_run
+from common import CommandRefused, add_dry_run, program_argv, tag, which
 DEFAULT_MESSAGE = "chore: quick update"
 SEP = "\x1f"  # ASCII unit separator: can't appear in ref names
 
@@ -129,16 +161,16 @@ def _norm(path):
     return os.path.normcase(os.path.normpath(path)) if path else ""
 
 
-def enter_project(name):
+def enter_project(name, command="clean"):
     """cd into the folder of a project name (homerepo find); exit 1 when it can't."""
     try:
         path = homerepo.find_project(name)
     except (homerepo.HomerepoError, OSError, ValueError) as e:
-        fail(f"gitx clean: {e}")
+        fail(f"gitx {command}: {e}")
     try:
         os.chdir(path)
     except OSError as e:
-        fail(f"gitx clean: cannot enter {path}: {e.strerror or e}")
+        fail(f"gitx {command}: cannot enter {path}: {e.strerror or e}")
 
 
 # ============================================================================
@@ -641,6 +673,106 @@ def cmd_push(args):
 
 
 # ============================================================================
+# gitx release
+# ============================================================================
+GPS_ID = "grill-plan-ship@grill-plan-ship"
+RELEASE_JS = os.path.join("skills", "gps", "scripts", "release.js")
+
+
+def claude_dir():
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+
+
+def codex_dir():
+    return os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+
+
+def _claude_release_js():
+    """release.js of the gps plugin Claude Code installed, or None."""
+    manifest = os.path.join(claude_dir(), "plugins", "installed_plugins.json")
+    try:
+        with open(manifest, encoding="utf-8") as f:
+            entries = json.load(f).get("plugins", {}).get(GPS_ID, [])
+    except (OSError, ValueError, AttributeError):
+        return None
+    if isinstance(entries, dict):
+        entries = [entries]
+    for entry in entries if isinstance(entries, list) else []:
+        install = entry.get("installPath") if isinstance(entry, dict) else None
+        if isinstance(install, str) and install:
+            candidate = os.path.join(install, RELEASE_JS)
+            if os.path.isfile(candidate):
+                return candidate
+    return None
+
+
+def _version_key(name):
+    """(4, 10, 0) for "4.10.0"; None for a folder name that is not a version."""
+    m = re.fullmatch(r"v?(\d+(?:\.\d+)*)", name)
+    return tuple(int(n) for n in m.group(1).split(".")) if m else None
+
+
+def _codex_release_js():
+    """release.js of the highest gps version in Codex's plugin cache, or None."""
+    cache = os.path.join(codex_dir(), "plugins", "cache", "grill-plan-ship", "grill-plan-ship")
+    try:
+        names = os.listdir(cache)
+    except OSError:
+        return None
+    versions = sorted(((k, n) for n in names if (k := _version_key(n)) is not None), reverse=True)
+    for _, name in versions:
+        candidate = os.path.join(cache, name, RELEASE_JS)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def find_release_js():
+    return _claude_release_js() or _codex_release_js()
+
+
+def release_flags(args, preview=False):
+    """The release.js flags given on the command line; preview keeps only --json."""
+    flags = []
+    if not preview:
+        if args.version:
+            flags += ["--version", args.version]
+        if args.push:
+            flags.append("--push")
+        if args.publish:
+            flags.append("--publish")
+        if args.approve_post_bump:
+            flags.append("--approve-post-bump")
+    if args.json:
+        flags.append("--json")
+    return flags
+
+
+def cmd_release(args):
+    if args.project:
+        enter_project(args.project, "release")
+    script = find_release_js()
+    if not script:
+        tag("FAIL", f"gps release.js not found: no {GPS_ID} in "
+                    f"{os.path.join(claude_dir(), 'plugins', 'installed_plugins.json')}, nor in "
+                    f"{os.path.join(codex_dir(), 'plugins', 'cache', 'grill-plan-ship', 'grill-plan-ship')}. "
+                    "Install it: ai plugins install gps")
+        return 1
+    if not which("node"):
+        tag("FAIL", "node not found on PATH; release.js needs Node.js (https://nodejs.org)")
+        return 1
+    if args.dry_run:
+        tag("DRY-RUN", "would run: " + " ".join(["node", script, *release_flags(args)]))
+    flags = release_flags(args, preview=args.dry_run)
+    sys.stdout.flush()
+    try:
+        return subprocess.run(program_argv("node", [script, *flags])).returncode
+    except (OSError, CommandRefused) as e:
+        tag("FAIL", f"cannot run node {script}: {e}")
+        return 1
+
+
+# ============================================================================
 # CLI
 # ============================================================================
 def _nonempty(text):
@@ -651,8 +783,9 @@ def _nonempty(text):
 
 def build_parser():
     raw = argparse.RawDescriptionHelpFormatter
-    parser = argparse.ArgumentParser(allow_abbrev=False, prog="gitx", description="Git helpers: branch cleanup and quick commit and push.")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{clean,push}")
+    parser = argparse.ArgumentParser(allow_abbrev=False, prog="gitx",
+                                     description="Git helpers: branch cleanup, quick commit and push, gps release.")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{clean,push,release}")
 
     clean = sub.add_parser("clean", allow_abbrev=False, formatter_class=raw,
         help="make local branches and tags match the remote after merged PRs",
@@ -686,6 +819,27 @@ def build_parser():
     add_dry_run(push)
     push.add_argument("--remote", default="origin", type=_nonempty, help="remote to push to (default: origin)")
     push.set_defaults(func=cmd_push)
+
+    release = sub.add_parser("release", allow_abbrev=False, formatter_class=raw,
+        help="run the gps plugin's release (release.js) from the command line",
+        description="Runs release.js of the installed grill-plan-ship (gps) plugin, the release\n"
+                    "that /gps release runs, with the flags given. Without an action flag it\n"
+                    "prints the suggested version and changes nothing.\n\n"
+                    "<project> is a project name (see homerepo find), such as dotfiles; default: the\n"
+                    "current folder.",
+        epilog="examples:\n  gitx release\n  gitx release --version 2.1.0\n  gitx release --push\n"
+               "  gitx release dotfiles --publish")
+    release.add_argument("project", nargs="?", help="project name to release instead of the current folder")
+    release.add_argument("--version", type=_nonempty, metavar="X.Y.Z",
+                         help="cut this version (CHANGELOG, version files, commit, tag)")
+    release.add_argument("--push", action="store_true", help="push the release commit and tag, publish by policy")
+    release.add_argument("--publish", action="store_true",
+                         help="cut (the suggested version, or --version) and push in one run")
+    release.add_argument("--approve-post-bump", action="store_true", dest="approve_post_bump",
+                         help="approve the post-bump commands release.js listed")
+    release.add_argument("--json", action="store_true", help="print one JSON object (release.js --json)")
+    add_dry_run(release)
+    release.set_defaults(func=cmd_release)
     return parser
 
 

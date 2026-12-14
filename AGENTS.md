@@ -45,7 +45,6 @@ The scripts are Managers (ADR 0007, `CONTEXT.md`). Rules:
 - Tests must pass; CI runs `tests/` (node) and the pytest folders (`python -m pytest scripts/managers/tests scripts/shared/tests`) on every push. Report any failure.
 - gitx clean: a targeted run (`--test-name-pattern`, see the header of its test file) is for the edit loop only. Before each commit that touches `gitx clean` (`scripts/managers/gitx.py`) or `tests/managers/git-clean.test.js`, run that test file in full.
 - A user-visible change needs a changelog entry, or `/gps release` leaves it out. Inside a gps session `/gps finish` writes it. Outside one, add `.work/changelog/<date>__<topic>.md` by hand (front matter `bump:` and `floor:`, each `patch`, `minor` or `major`, then bullets) and commit it with the change; never edit `CHANGELOG.md` for a new entry.
-- Commit in small steps. Push only when the user asks.
 
 ## Pointers
 

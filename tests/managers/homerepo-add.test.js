@@ -234,6 +234,67 @@ test("--no-commit and --dry-run make no commit", () => {
   assert.match(git(s.repo, "status", "--porcelain"), /M homerepo\/dev-x\/AGENTS\.md/);
 });
 
+// Another device pushes a commit to the remote (a clone, an edit of other.txt, a push).
+function pushFromElsewhere(s, name = "other") {
+  const clone = path.join(s.root, "clone-" + name);
+  git(s.root, "clone", "-q", s.remote, clone);
+  fs.writeFileSync(path.join(clone, "other.txt"), name + "\n");
+  git(clone, "commit", "-q", "-am", "elsewhere " + name);
+  git(clone, "push", "-q");
+}
+
+test("a remote ahead is pulled before the table is read, then the change is pushed", () => {
+  const s = gitSetup();
+  pushFromElsewhere(s);
+  const r = gitRun(s, project(s, "alpha", {}));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /pull\s+1 commit\(s\) from origin\/main\n/);
+  assert.match(r.stdout, /push\s+main/);
+  assert.equal(git(s.repo, "log", "-2", "--format=%s"), "chore(homerepo): add ~/alpha to dev-x\nelsewhere other");
+  assert.equal(git(s.remote, "rev-parse", "main"), git(s.repo, "rev-parse", "HEAD"));
+});
+
+test("an unpushed local commit is rebased on the remote (dirty tree kept), then pushed", () => {
+  const s = gitSetup();
+  git(s.repo, "remote", "set-url", "--push", "origin", path.join(s.root, "gone.git"));
+  assert.equal(gitRun(s, project(s, "alpha", {})).status, 1);   // committed, push rejected
+  git(s.repo, "remote", "set-url", "--push", "origin", s.remote);
+  pushFromElsewhere(s);
+  fs.writeFileSync(path.join(s.repo, "dirty.txt"), "d\n");
+  const r = gitRun(s, project(s, "beta", {}));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /pull\s+1 commit\(s\) from origin\/main, 1 local rebased/);
+  assert.equal(git(s.repo, "log", "-3", "--format=%s"),
+    "chore(homerepo): add ~/beta to dev-x\nchore(homerepo): add ~/alpha to dev-x\nelsewhere other");
+  assert.equal(git(s.remote, "rev-parse", "main"), git(s.repo, "rev-parse", "HEAD"));
+  assert.equal(git(s.repo, "status", "--porcelain"), "?? dirty.txt");
+});
+
+test("a pull that conflicts is undone and exits 1 before the table is written", () => {
+  const s = gitSetup();
+  fs.writeFileSync(path.join(s.repo, "other.txt"), "mine\n");
+  git(s.repo, "commit", "-q", "-am", "mine");
+  pushFromElsewhere(s);
+  const head = git(s.repo, "rev-parse", "HEAD"), before = text(s);
+  const r = gitRun(s, project(s, "alpha", {}));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /could not pull origin\/main/);
+  assert.equal(git(s.repo, "rev-parse", "HEAD"), head);
+  assert.equal(text(s), before);
+  assert.equal(git(s.repo, "status", "--porcelain"), "");
+});
+
+test("--dry-run announces the pull and --no-commit skips it; neither fetches", () => {
+  const s = gitSetup();
+  pushFromElsewhere(s);
+  const p = project(s, "alpha", {});
+  let r = gitRun(s, p, "--dry-run");
+  assert.match(r.stdout, /would: pull origin\/main\n/);
+  r = gitRun(s, p, "--no-commit");
+  assert.doesNotMatch(r.stdout, /pull/);
+  assert.notEqual(git(s.repo, "rev-parse", "origin/main"), git(s.remote, "rev-parse", "main"));
+});
+
 test("a store outside a git repo gets a note and exit 0", () => {
   const s = setup();
   const r = run(s, project(s, "alpha", {}));

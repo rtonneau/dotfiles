@@ -57,7 +57,11 @@ A change is committed and pushed in the overlay repo: only the store's AGENTS.md
 commit ("chore(homerepo): add <path> to <store>"), other changes stay as they
 are. A store outside a git repo is left uncommitted (exit 0); a detached HEAD
 is committed, not pushed. A failed push keeps the commit and exits 1.
---no-commit changes the table only.
+Before the table is read, the overlay repo is brought up to its upstream ("pull" line):
+fetch, then fast-forward, or rebase local commits (with --autostash) when they diverged.
+No upstream or a failed fetch (offline) skips it; a pull that fails is undone and exits 1
+before anything is written. --dry-run prints "would: pull <upstream>" and fetches nothing.
+--no-commit changes the table only (no pull).
 
 homerepo find: resolve a project name to its folder, so commands can address
 local dev projects by name from anywhere (see `p` and `inp` in shell/.bashrc
@@ -100,7 +104,8 @@ and every alias row that resolves to that folder; the folder is not touched; no 
 All three print one line per action, take --store DIR (a store folder), --no-commit and --dry-run
 (nothing written), and need the overlay unless --store is given. Only text of the two tables
 changes. They commit and push like add (messages "chore(homerepo): alias <a> -> <t> in <store>",
-"unalias <a> in <store>", "remove <path> from <store>"); a failed push keeps the commit, exit 1.
+"unalias <a> in <store>", "remove <path> from <store>"), and pull first like add; a failed
+push keeps the commit, exit 1.
 
 Test hooks: DOTFILES_PRIVATE (the overlay root; also a real setting), HOMEREPO_REPO
 (the dotfiles repo whose scripts/shared/ is used), PROJ_CONFIG (overrides file), PROJ_CACHE_DIR, PROJ_HOST, PROJ_USER,
@@ -736,6 +741,47 @@ def first_prose(path):
     return " ".join(parts).replace("|", "").rstrip()[:160]
 
 
+def _git(store, *args, capture=True):
+    """Run git in the store folder; `capture` keeps stdout and hides stderr."""
+    return subprocess.run(["git", "-C", store, *args], text=True, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE if capture else None,
+                          stderr=subprocess.DEVNULL if capture else None)
+
+
+def sync_store(store, dry_run):
+    """Bring the store's repo up to its upstream before the table is read, so the push that
+    follows is not rejected. Fast-forward when only behind; rebase local commits (autostash)
+    when diverged. No git repo, no upstream or a failed fetch: nothing to do (a note for the
+    fetch). A failed fast-forward or rebase is undone and stops with HomerepoError."""
+    if not os.path.isdir(store) or _git(store, "rev-parse", "--show-toplevel").returncode != 0:
+        return
+    up = _git(store, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    upstream = up.stdout.strip()
+    if up.returncode != 0 or not upstream:
+        return
+    if dry_run:
+        act("would:", f"pull {upstream}")
+        return
+    if _git(store, "fetch", "-q").returncode != 0:
+        act("note", "fetch failed; working from the local table")
+        return
+    counts = _git(store, "rev-list", "--left-right", "--count", "HEAD...@{u}").stdout.split()
+    ahead, behind = (int(n) for n in counts) if len(counts) == 2 else (0, 0)
+    if behind == 0:
+        return
+    if ahead == 0:
+        ok = _git(store, "merge", "-q", "--ff-only", "@{u}").returncode == 0
+    else:
+        ok = _git(store, "rebase", "-q", "--autostash", "@{u}").returncode == 0
+        if not ok:
+            _git(store, "rebase", "--abort")
+    if not ok:
+        top = _git(store, "rev-parse", "--show-toplevel").stdout.strip()
+        raise HomerepoError(f"could not pull {upstream} into {top}; nothing changed "
+                            f"(run git pull there, then rerun)")
+    act("pull", f"{behind} commit(s) from {upstream}" + (f", {ahead} local rebased" if ahead else ""))
+
+
 class Adder:
     always_final_eol = True   # add ends the file with a newline; Editor keeps the file's own end
 
@@ -919,9 +965,7 @@ class Adder:
             return 0
 
         def git(*args, capture=True):
-            return subprocess.run(["git", "-C", store, *args], text=True, stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE if capture else None,
-                                  stderr=subprocess.DEVNULL if capture else None)
+            return _git(store, *args, capture=capture)
 
         if git("rev-parse", "--show-toplevel").returncode != 0:
             act("note", f"{store} is not in a git repo; not committed")
@@ -1066,7 +1110,10 @@ def cmd_add(args):
         return 2
     if not args.store:
         require_overlay()
-    adder = Adder(args.store or default_store(), args.dry_run)
+    store = args.store or default_store()
+    if not args.no_commit:
+        sync_store(store, args.dry_run)
+    adder = Adder(store, args.dry_run)
     if args.scan:
         adder.scan(args.yes)
     else:
@@ -1078,7 +1125,10 @@ def cmd_add(args):
 def _editor(args):
     if not args.store:
         require_overlay()
-    return Editor(args.store or default_store(), args.dry_run)
+    store = args.store or default_store()
+    if not args.no_commit:
+        sync_store(store, args.dry_run)
+    return Editor(store, args.dry_run)
 
 
 def cmd_alias(args):

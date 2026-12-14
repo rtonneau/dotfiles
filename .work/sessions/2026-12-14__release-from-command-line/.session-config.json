@@ -58,14 +58,39 @@
       "detail": {
         "tickets": 1
       }
+    },
+    {
+      "at": "2026-12-14T15:03:12.459Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-gitx-release.md",
+        "03-implement/01-gitx-release/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-gitx-release"
+      }
+    },
+    {
+      "at": "2026-12-14T15:07:45.095Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/01-gitx-release/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-gitx-release",
+        "commit": "4dc578b"
+      }
     }
   ],
   "start_commit": "a6501812d362ce1bc710f9b479c9e6888d64f6a8",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/gitx-release",
     "base_branch": "main",
     "branch_created_at": "2026-12-14T15:03:08.718Z",
     "pr_url": null
-  }
+  },
+  "ship_mode": "inline"
 }

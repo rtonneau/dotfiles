@@ -2,3 +2,12 @@
 # which git/.gitconfig includes. Other machines don't have that file, so skip it.
 [core]
 	sshCommand = C:/Windows/System32/OpenSSH/ssh.exe
+# GitHub HTTPS credentials come from the GitHub CLI (written by `gh auth setup-git`;
+# if you rerun it, move its blocks back here from git/.gitconfig). The empty helper
+# clears Git Credential Manager for these hosts.
+[credential "https://github.com"]
+	helper =
+	helper = !'C:/Program Files/GitHub CLI/gh.exe' auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !'C:/Program Files/GitHub CLI/gh.exe' auth git-credential

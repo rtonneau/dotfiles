@@ -1,0 +1,154 @@
+{
+  "session_id": "2026-12-17__gitx-pr",
+  "feature_name": "gitx pr",
+  "scratch_dir": ".scratch/tests/2026-12-17__gitx-pr",
+  "created_at": "2026-12-17T10:56:32.382Z",
+  "template_version": 2,
+  "history": [
+    {
+      "at": "2026-12-17T10:56:32.382Z",
+      "event": "session_started",
+      "phase": "grill",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-17T11:01:10.829Z",
+      "event": "auto_started",
+      "phase": "grill",
+      "detail": {
+        "target": "finish",
+        "steps": "write:grill → plan → write:plan → ship → finish"
+      }
+    },
+    {
+      "at": "2026-12-17T11:02:05.853Z",
+      "event": "grill_written",
+      "phase": "plan-not-started",
+      "files": [
+        "01-grill/resume.md"
+      ]
+    },
+    {
+      "at": "2026-12-17T11:02:05.967Z",
+      "event": "plan_started",
+      "phase": "plan",
+      "files": [
+        "02-plan/plan.md"
+      ]
+    },
+    {
+      "at": "2026-12-17T11:02:23.740Z",
+      "event": "branch_created",
+      "phase": "plan",
+      "detail": {
+        "branch": "feat/gitx-pr",
+        "base": "main"
+      }
+    },
+    {
+      "at": "2026-12-17T11:02:23.760Z",
+      "event": "plan_written",
+      "phase": "ship",
+      "files": [
+        "02-plan/plan.md",
+        "02-plan/tickets/01-pr-open.md",
+        "02-plan/tickets/02-pr-list-status.md"
+      ],
+      "detail": {
+        "tickets": 2
+      }
+    },
+    {
+      "at": "2026-12-17T11:02:24.604Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/01-pr-open.md",
+        "03-implement/01-pr-open/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-pr-open"
+      }
+    },
+    {
+      "at": "2026-12-17T11:05:42.670Z",
+      "event": "ticket_done",
+      "phase": "ship",
+      "files": [
+        "03-implement/01-pr-open/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "01-pr-open",
+        "commit": "2b35047"
+      }
+    },
+    {
+      "at": "2026-12-17T11:05:43.534Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-pr-list-status.md",
+        "03-implement/02-pr-list-status/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-pr-list-status"
+      }
+    },
+    {
+      "at": "2026-12-17T11:10:22.777Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/02-pr-list-status/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-pr-list-status",
+        "commit": "78d50b2"
+      }
+    },
+    {
+      "at": "2026-12-17T11:10:31.590Z",
+      "event": "changelog_written",
+      "phase": "finish-pending",
+      "detail": {
+        "bump": "minor"
+      }
+    },
+    {
+      "at": "2026-12-17T11:10:37.433Z",
+      "event": "pr_opened",
+      "phase": "finish-pending",
+      "detail": {
+        "url": "https://github.com/rtonneau/dotfiles/pull/6"
+      }
+    },
+    {
+      "at": "2026-12-17T11:10:32.030Z",
+      "event": "session_finished",
+      "phase": "finished",
+      "files": [
+        "INDEX.md"
+      ]
+    }
+  ],
+  "start_commit": "5a61b4d55806ff51f454562a58fff1079f7534f6",
+  "current_phase": "finished",
+  "git": {
+    "branch": "feat/gitx-pr",
+    "base_branch": "main",
+    "branch_created_at": "2026-12-17T11:02:23.740Z",
+    "pr_url": "https://github.com/rtonneau/dotfiles/pull/6"
+  },
+  "ship_mode": "inline",
+  "changelog": {
+    "bump": "minor",
+    "floor": "minor",
+    "reason": null,
+    "bullets": 3,
+    "path": ".work/changelog/2026-12-17__gitx-pr.md",
+    "written_at": "2026-12-17T11:10:31.581Z"
+  },
+  "finished_at": "2026-12-17T11:10:32.030Z"
+}

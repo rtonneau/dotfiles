@@ -490,6 +490,11 @@ def find_project(name, refresh=False):
     return Finder(refresh).resolve(name)
 
 
+def table_projects():
+    """(name, path) of every row of this host's HOMEREPO table whose folder exists. Used by other managers."""
+    return [(name, native(p)) for name, p in Finder()._table_repos()]
+
+
 def list_projects(refresh=False):
     """(name, path) of every project homerepo find knows."""
     return Finder(refresh).all()

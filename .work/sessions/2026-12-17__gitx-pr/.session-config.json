@@ -83,10 +83,34 @@
         "ticket": "01-pr-open",
         "commit": "2b35047"
       }
+    },
+    {
+      "at": "2026-12-17T11:05:43.534Z",
+      "event": "ticket_started",
+      "phase": "ship",
+      "files": [
+        "02-plan/tickets/02-pr-list-status.md",
+        "03-implement/02-pr-list-status/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-pr-list-status"
+      }
+    },
+    {
+      "at": "2026-12-17T11:10:22.777Z",
+      "event": "ticket_done",
+      "phase": "finish-pending",
+      "files": [
+        "03-implement/02-pr-list-status/commit-log.md"
+      ],
+      "detail": {
+        "ticket": "02-pr-list-status",
+        "commit": "78d50b2"
+      }
     }
   ],
   "start_commit": "5a61b4d55806ff51f454562a58fff1079f7534f6",
-  "current_phase": "ship",
+  "current_phase": "finish-pending",
   "git": {
     "branch": "feat/gitx-pr",
     "base_branch": "main",

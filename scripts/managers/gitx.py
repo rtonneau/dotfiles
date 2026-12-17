@@ -1,9 +1,13 @@
-"""Manager "gitx": Git helpers: branch cleanup, quick commit and push, gps release.
+"""Manager "gitx": Git helpers: branch cleanup, quick commit and push, pull requests, gps release.
 
 Usage:
   gitx clean [<project>] [--dry-run] [--force] [--skip-tags] [--remote <name>]
              [--main-branch <name>] [--confirm]
   gitx push [<message>] [--dry-run] [--remote <name>]
+  gitx pr open [<project>] [--branch <name>]
+               [--commit <message> | --skip-uncommitted] [--title <text>]
+               [--body <text>] [--base <branch>] [--draft] [--remote <name>]
+               [--dry-run]
   gitx release [<project>] [--version X.Y.Z] [--push] [--publish]
                [--approve-post-bump] [--json] [--dry-run]
 
@@ -54,6 +58,29 @@ It works on the branch you are on and never switches or creates branches. On
 a detached HEAD it stops. Nothing to commit but unpushed commits: it only
 pushes. Nothing at all: it says so and exits 0.
 
+gitx pr: GitHub pull requests from the command line. Needs the GitHub CLI
+(gh, https://cli.github.com), signed in with gh auth login. It never merges,
+edits or closes a pull request.
+
+gitx pr open: push the current branch and open its pull request.
+
+1. Checks first, and changes nothing when one fails: gh works here, HEAD is
+   not detached, and there are commits (or changes to commit) to propose.
+2. On the default branch it needs --branch <name>, which creates that branch
+   from the current state. Commits of the local default branch that were
+   never pushed stay on it too; it says so.
+3. Uncommitted changes: a run in a terminal lists them and asks whether to
+   commit them all, skip them or cancel (Enter cancels). Without a terminal it
+   stops. --commit <message> (stage and commit everything) and
+   --skip-uncommitted (leave them out) answer in advance.
+4. git push -u <remote> <branch>, never with force. The remote is --remote,
+   else the one the branch already follows, else origin.
+5. If the branch has an open pull request, prints its URL and leaves its
+   text alone. Else gh pr create --fill: the title and body come from the
+   commits; --title and --body replace them. --base: the branch to merge
+   into (default: the repo's default branch). --draft: as a draft.
+If step 5 fails the branch stays pushed; run the command again.
+
 gitx release: run the release action of the grill-plan-ship (gps) plugin
 from the command line, the same release.js that /gps release runs. It is a
 thin pass-through: it asks nothing and checks no flag combination;
@@ -94,7 +121,7 @@ import json
 import re
 
 import homerepo
-from common import CommandRefused, add_dry_run, program_argv, tag, which
+from common import CommandRefused, add_dry_run, can_prompt, program_argv, tag, which
 DEFAULT_MESSAGE = "chore: quick update"
 SEP = "\x1f"  # ASCII unit separator: can't appear in ref names
 
@@ -673,6 +700,154 @@ def cmd_push(args):
 
 
 # ============================================================================
+# gitx pr
+# ============================================================================
+class GhError(Exception):
+    """gh is missing, could not run or exited with an error; the text is for the user."""
+
+
+def gh(*args, cwd=None):
+    """Run gh without prompts and return its stdout; raises GhError."""
+    if not which("gh"):
+        raise GhError("gh not found on PATH; gitx pr needs the GitHub CLI (https://cli.github.com)")
+    try:
+        r = subprocess.run(program_argv("gh", list(args)), cwd=cwd, text=True, encoding="utf-8",
+                           errors="replace", stdin=subprocess.DEVNULL, capture_output=True,
+                           env={**os.environ, "GH_PROMPT_DISABLED": "1"})
+    except (OSError, CommandRefused) as e:
+        raise GhError(f"cannot run gh {' '.join(args[:2])}: {e}") from e
+    if r.returncode != 0:
+        raise GhError(r.stderr.strip() or f"gh {' '.join(args[:2])} failed (exit {r.returncode}).")
+    return r.stdout
+
+
+def gh_json(*args, cwd=None):
+    out = gh(*args, cwd=cwd)
+    try:
+        return json.loads(out)
+    except ValueError as e:
+        raise GhError(f"gh {' '.join(args[:2])} did not print JSON") from e
+
+
+def current_pr(fields):
+    """The pull request of the checked-out branch (a dict of fields), or None when it has none."""
+    try:
+        return gh_json("pr", "view", "--json", fields)
+    except GhError as e:
+        if "no pull requests found" in str(e).lower():
+            return None
+        raise
+
+
+def _ask_uncommitted(changes, title):
+    """Ask what to do with the uncommitted changes: a commit message, or None to skip them."""
+    print(f"{len(changes)} uncommitted change(s):", flush=True)
+    for ln in changes:
+        print(f"  {ln}", flush=True)
+    try:
+        answer = input("Commit them all, skip them or cancel? [a/s/C] ").strip().lower()
+        if answer in ("s", "skip"):
+            return None
+        if answer in ("a", "all"):
+            default = title or DEFAULT_MESSAGE
+            return input(f'Commit message (Enter: "{default}"): ').strip() or default
+    except (EOFError, KeyboardInterrupt):
+        print(flush=True)
+    fail("Cancelled; nothing was changed.")
+
+
+def cmd_pr_open(args):
+    if args.project:
+        enter_project(args.project, "pr open")
+
+    def run(*git_args):
+        """Mutating git command: printed in dry-run, executed otherwise."""
+        print(("[dry-run] " if args.dry_run else "") + "git " + " ".join(git_args), flush=True)
+        if not args.dry_run and _git(git_args).returncode != 0:
+            fail(f"git {' '.join(git_args)} failed.")
+
+    # ---- checks: nothing is changed before they all pass ----
+    if not git_t("rev-parse", "--is-inside-work-tree"):
+        fail("Not inside a git repository.")
+    start = git_q("branch", "--show-current")
+    if not start:
+        fail("Detached HEAD: check out a branch first.")
+    configured = _git(["config", f"branch.{start}.remote"], stdout=subprocess.PIPE).stdout.strip()
+    remote = args.remote or (configured if configured not in ("", ".") else "origin")
+    if not git_t("remote", "get-url", remote):
+        fail(f"No remote named '{remote}'.")
+    try:
+        default = (gh_json("repo", "view", "--json", "defaultBranchRef").get("defaultBranchRef") or {}).get("name")
+    except GhError as e:
+        fail(str(e))
+    base = args.base or default
+    if not base:
+        fail("The GitHub repo has no default branch yet: push one first.")
+
+    branch = args.branch or start
+    if branch in (default, base):
+        fail(f"'{branch}' is the branch to merge into: name a new one with --branch <name>.")
+    create = branch != start
+    if create:
+        if start != default:
+            fail(f"--branch creates a branch from '{default}', but '{start}' is checked out.")
+        if not git_t("check-ref-format", "--branch", branch):
+            fail(f"'{branch}' is not a valid branch name.")
+        if git_t("show-ref", "--verify", "--quiet", f"refs/heads/{branch}"):
+            fail(f"The branch '{branch}' already exists: check it out first.")
+
+    message = args.commit
+    changes = lines(git_q("status", "--porcelain"))
+    if changes and message is None and not args.skip_uncommitted:
+        if not (os.environ.get("GITX_ASSUME_TTY") == "1" or can_prompt()):
+            fail("Uncommitted changes:\n" + "\n".join(f"  {ln}" for ln in changes)
+                 + '\nCommit them all with --commit "<message>", or leave them out with --skip-uncommitted.')
+        message = _ask_uncommitted(changes, args.title)
+    commit = bool(changes) and message is not None
+
+    base_ref = f"refs/remotes/{remote}/{base}"
+    if not commit and git_t("rev-parse", "--verify", "--quiet", base_ref) \
+            and git_q("rev-list", "--count", f"{base_ref}..HEAD") == "0":
+        fail(f"Nothing to propose: '{start}' has no commits that {remote}/{base} lacks.")
+
+    # ---- changes ----
+    if create:
+        start_ref = f"refs/remotes/{remote}/{start}"
+        if git_t("rev-parse", "--verify", "--quiet", start_ref):
+            ahead = int(git_q("rev-list", "--count", f"{start_ref}..HEAD"))
+            if ahead:
+                print(f"Note: the {ahead} unpushed commit(s) of '{start}' go into the pull request and "
+                      f"also stay on your local '{start}'.", flush=True)
+        run("switch", "--no-track", "-c", branch)
+    if commit:
+        run("add", "-A")
+        run("commit", "-m", message)
+    elif changes:
+        print(f"Left out: {len(changes)} uncommitted change(s).", flush=True)
+    run("push", "-u", remote, branch)
+
+    create_args = ["pr", "create", "--fill", "--base", base]
+    if args.title:
+        create_args += ["--title", args.title]
+    if args.body is not None:
+        create_args += ["--body", args.body]
+    if args.draft:
+        create_args.append("--draft")
+    try:
+        # A branch created in a dry run does not exist, so it can't have a pull request.
+        pr = None if args.dry_run and create else current_pr("number,state,url")
+        if pr and pr.get("state") == "OPEN":
+            print(f"Pull request #{pr['number']} is already open: {pr['url']}", flush=True)
+            return 0
+        print(("[dry-run] " if args.dry_run else "") + "gh " + " ".join(create_args), flush=True)
+        if not args.dry_run:
+            print(gh(*create_args).strip(), flush=True)
+    except GhError as e:
+        fail(str(e) + ("" if args.dry_run else f"\n'{branch}' is pushed; run gitx pr open again to retry."))
+    return 0
+
+
+# ============================================================================
 # gitx release
 # ============================================================================
 GPS_ID = "grill-plan-ship@grill-plan-ship"
@@ -784,8 +959,8 @@ def _nonempty(text):
 def build_parser():
     raw = argparse.RawDescriptionHelpFormatter
     parser = argparse.ArgumentParser(allow_abbrev=False, prog="gitx",
-                                     description="Git helpers: branch cleanup, quick commit and push, gps release.")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{clean,push,release}")
+                                     description="Git helpers: branch cleanup, quick commit and push, pull requests, gps release.")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{clean,push,pr,release}")
 
     clean = sub.add_parser("clean", allow_abbrev=False, formatter_class=raw,
         help="make local branches and tags match the remote after merged PRs",
@@ -819,6 +994,38 @@ def build_parser():
     add_dry_run(push)
     push.add_argument("--remote", default="origin", type=_nonempty, help="remote to push to (default: origin)")
     push.set_defaults(func=cmd_push)
+
+    project_help = ("<project> is a project name (see homerepo find), such as dotfiles; default: the\n"
+                    "current folder.")
+    pr = sub.add_parser("pr", allow_abbrev=False, formatter_class=raw,
+        help="open GitHub pull requests (needs gh)",
+        description="GitHub pull requests, through the GitHub CLI (gh).")
+    pr.set_defaults(func=lambda args: pr.print_help() or 0)
+    pr_sub = pr.add_subparsers(dest="pr_command", metavar="{open}")
+
+    pr_open = pr_sub.add_parser("open", allow_abbrev=False, formatter_class=raw,
+        help="push the current branch and open its pull request",
+        description="Pushes the current branch and opens its pull request, or prints the URL of\n"
+                    "the one already open. With uncommitted changes it asks what to do.\n\n" + project_help,
+        epilog='examples:\n  gitx pr open\n  gitx pr open --branch feat/x --commit "feat: add x"\n'
+               '  gitx pr open dotfiles --draft --title "feat: x"\n  gitx pr open --dry-run')
+    pr_open.add_argument("project", nargs="?", help="project name to use instead of the current folder")
+    pr_open.add_argument("--branch", type=_nonempty, metavar="NAME",
+                         help="create this branch first (when on the default branch)")
+    uncommitted = pr_open.add_mutually_exclusive_group()
+    uncommitted.add_argument("--commit", type=_nonempty, metavar="MESSAGE",
+                             help="commit all uncommitted changes with this message")
+    uncommitted.add_argument("--skip-uncommitted", action="store_true", dest="skip_uncommitted",
+                             help="leave uncommitted changes out of the pull request")
+    pr_open.add_argument("--title", type=_nonempty, help="title (default: from the commits)")
+    pr_open.add_argument("--body", help="description (default: from the commits)")
+    pr_open.add_argument("--base", type=_nonempty, metavar="BRANCH",
+                         help="branch to merge into (default: the repo's default branch)")
+    pr_open.add_argument("--draft", action="store_true", help="open it as a draft")
+    pr_open.add_argument("--remote", type=_nonempty,
+                         help="remote to push to (default: the one the branch follows, else origin)")
+    add_dry_run(pr_open)
+    pr_open.set_defaults(func=cmd_pr_open)
 
     release = sub.add_parser("release", allow_abbrev=False, formatter_class=raw,
         help="run the gps plugin's release (release.js) from the command line",

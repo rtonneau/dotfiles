@@ -32,6 +32,8 @@ Project names tab-complete. `homerepo find` scans `${DEV_DIR}` for git repos (de
 
 `gpq` is a shell alias for `gitx push` (stage all, commit, push the current branch): `gpq "fix: typo"`, or `gpq` for the default message.
 
+`gitx pr open [<project>]` pushes the current branch and opens its GitHub pull request, with the title and description taken from the commits (`--title`, `--body`, `--base` and `--draft` change that). On the default branch, name a new one: `gitx pr open --branch feat/x`. With uncommitted changes it asks whether to commit them all or skip them; in a script, use `--commit "<message>"` or `--skip-uncommitted`. It needs the GitHub CLI (`gh auth login`).
+
 `gitx release [<project>]` runs the release of the grill-plan-ship (gps) plugin without an agent: it finds the installed `release.js` (Claude Code's install, else Codex's) and passes the flags through. With no flag it prints the suggested version; then `gitx release --version X.Y.Z` cuts it (CHANGELOG, commit, tag) and `gitx release --push` pushes it, or `gitx release --publish` does both. It asks nothing; `--dry-run` shows the command and runs only the preview.
 
 Aliases are short extra names, edited by hand in the `aliases` map of `scripts/shared/projects.json`. A value is either a project name (or `parent/name`), looked up in the scan so it works on every machine, or a path (`~/...`, `${DEV_DIR}/...`, absolute):

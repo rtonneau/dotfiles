@@ -16,8 +16,8 @@
     cmd = code --wait $MERGED
 [color]
     ui = auto
-[url "git@github.com:"]
-	insteadOf = https://github.com/
+# GitHub over HTTPS: credentials come from Git Credential Manager or `gh auth setup-git`,
+# so no SSH key passphrase is asked.
 # Machine-specific settings. Missing files are ignored, and later files win.
 #   ~/.gitconfig.windows  linked by bootstrap.ps1 to git/.gitconfig.windows
 #   ~/.gitconfig.local    untracked; your own per-machine overrides

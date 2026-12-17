@@ -8,6 +8,8 @@ Usage:
                [--commit <message> | --skip-uncommitted] [--title <text>]
                [--body <text>] [--base <branch>] [--draft] [--remote <name>]
                [--dry-run]
+  gitx pr list [<project> | --all] [--plain]
+  gitx pr status [<project>] [--watch]
   gitx release [<project>] [--version X.Y.Z] [--push] [--publish]
                [--approve-post-bump] [--json] [--dry-run]
 
@@ -81,6 +83,18 @@ gitx pr open: push the current branch and open its pull request.
    into (default: the repo's default branch). --draft: as a draft.
 If step 5 fails the branch stays pushed; run the command again.
 
+gitx pr list: one line per open pull request (at most 100 per repo): number,
+title, branch, state (draft, approved, ...), checks, URL. --all: those of
+every project of the HOMEREPO table that is on GitHub, each repo once, with
+the project first. A project that fails is reported and skipped, and the exit
+code is 1. --plain: tab-separated, as when piped.
+
+gitx pr status: the pull request of the current branch: state, whether it can
+be merged, review, each check with its result, URL. It exits 0 whatever the
+checks say, 1 when the branch has no pull request. --watch waits until no
+check is pending and exits 1 if one failed or was cancelled. Test hook:
+GITX_POLL_SECONDS sets the seconds between two looks (default 10).
+
 gitx release: run the release action of the grill-plan-ship (gps) plugin
 from the command line, the same release.js that /gps release runs. It is a
 thin pass-through: it asks nothing and checks no flag combination;
@@ -116,12 +130,15 @@ import argparse
 import os
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import json
 import re
 
 import homerepo
-from common import CommandRefused, add_dry_run, can_prompt, program_argv, tag, which
+from common import (CommandRefused, add_dry_run, add_plain, can_prompt, is_pretty, paint, program_argv,
+                    table, tag, which)
 DEFAULT_MESSAGE = "chore: quick update"
 SEP = "\x1f"  # ASCII unit separator: can't appear in ref names
 
@@ -847,6 +864,171 @@ def cmd_pr_open(args):
     return 0
 
 
+PR_LIMIT = 100
+LIST_FIELDS = "number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,url"
+STATUS_FIELDS = "number,title,url,state,isDraft,mergeable,reviewDecision,headRefName,baseRefName"
+REVIEWS = {"APPROVED": "approved", "CHANGES_REQUESTED": "changes requested", "REVIEW_REQUIRED": "review required"}
+BUCKET_COLORS = {"fail": "red", "cancel": "red", "pending": "yellow", "pass": "green"}
+
+
+def check_bucket(check):
+    """pass, fail, pending, skipping or cancel for an entry of statusCheckRollup, as gh pr checks has it."""
+    # A CheckRun has status and conclusion; a StatusContext (older CI services) has only state.
+    result = check.get("state") or check.get("conclusion") or "PENDING"
+    if check.get("status") not in (None, "COMPLETED"):
+        return "pending"
+    if result == "SUCCESS":
+        return "pass"
+    if result in ("SKIPPED", "NEUTRAL"):
+        return "skipping"
+    if result == "CANCELLED":
+        return "cancel"
+    return "pending" if result in ("PENDING", "EXPECTED", "STALE") else "fail"
+
+
+def checks_cell(buckets):
+    """(text, color) that sums up the checks: "1 failed, 2 passed"; the worst result gives the color."""
+    words = (("fail", "failed"), ("cancel", "cancelled"), ("pending", "pending"), ("pass", "passed"))
+    found = [(b, f"{buckets.count(b)} {word}") for b, word in words if b in buckets]
+    if not found:
+        return ("skipped" if buckets else "no checks", None)
+    return (", ".join(text for _, text in found), BUCKET_COLORS[found[0][0]])
+
+
+def pr_row(pr):
+    state = "draft" if pr.get("isDraft") else REVIEWS.get(pr.get("reviewDecision"), "open")
+    buckets = [check_bucket(c) for c in pr.get("statusCheckRollup") or []]
+    return [f"#{pr['number']}", pr["title"], pr["headRefName"], state, checks_cell(buckets), pr["url"]]
+
+
+def open_prs(cwd=None):
+    return gh_json("pr", "list", "--state", "open", "--limit", str(PR_LIMIT), "--json", LIST_FIELDS, cwd=cwd)
+
+
+def github_projects():
+    """(name, path) of the HOMEREPO projects on GitHub, one per repo."""
+    projects = homerepo.table_projects()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        urls = list(pool.map(lambda p: homerepo.github_url(p[1]), projects))
+    repos = {}
+    for project, url in zip(projects, urls):
+        if url:
+            repos.setdefault(url.lower(), project)
+    return sorted(repos.values(), key=lambda p: p[0].casefold())
+
+
+def cmd_pr_list(args):
+    if args.all:
+        try:
+            projects = github_projects()
+        except (homerepo.HomerepoError, OSError, ValueError) as e:
+            fail(f"gitx pr list: {e}")
+        if not projects:
+            print("No GitHub project in the HOMEREPO table (see homerepo list).", file=sys.stderr, flush=True)
+            return 0
+    else:
+        if args.project:
+            enter_project(args.project, "pr list")
+        projects = [(None, None)]
+
+    def fetch(project):
+        try:
+            return open_prs(project[1]), None
+        except GhError as e:
+            return [], str(e)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(fetch, projects))
+    rows, failed = [], False
+    for (name, _), (prs, error) in zip(projects, results):
+        where = f"{name}: " if name else ""
+        if error:
+            say(f"{where}{error}", "Red", err=True)
+            failed = True
+        if len(prs) >= PR_LIMIT:
+            say(f"{where}only the first {PR_LIMIT} pull requests are shown.", "Yellow", err=True)
+        rows += [([name] if name else []) + pr_row(pr) for pr in prs]
+    header = (["PROJECT"] if args.all else []) + ["PR", "TITLE", "BRANCH", "STATE", "CHECKS", "URL"]
+    if rows:
+        for line in table(rows, header, is_pretty(args.plain)):
+            print(line, flush=True)
+    elif not failed:
+        print("No open pull request.", file=sys.stderr, flush=True)
+    return 1 if failed else 0
+
+
+def pr_checks(number):
+    """The checks of a pull request: dicts with name, workflow, bucket and link."""
+    try:
+        return gh_json("pr", "checks", str(number), "--json", "name,workflow,bucket,link")
+    except GhError as e:
+        if "no checks reported" in str(e).lower():
+            return []
+        raise
+
+
+def watch_checks(number):
+    """The checks once none is pending. GitHub lists them some seconds after a push, so an empty
+    list is looked at three times; so is a gh call that fails (a network hiccup)."""
+    seconds = float(os.environ.get("GITX_POLL_SECONDS") or 10)
+    empty = errors = 0
+    shown = None
+    while True:
+        try:
+            checks = pr_checks(number)
+            errors = 0
+        except GhError:
+            errors += 1
+            if errors >= 3:
+                raise
+        else:
+            pending = sum(c["bucket"] == "pending" for c in checks)
+            empty += not checks
+            if (checks and not pending) or empty >= 3:
+                return checks
+            if pending != shown:
+                print(f"Waiting for {pending} check(s)..." if checks else "Waiting for checks to start...", flush=True)
+                shown = pending
+        time.sleep(seconds)
+
+
+def cmd_pr_status(args):
+    if args.project:
+        enter_project(args.project, "pr status")
+    try:
+        pr = current_pr(STATUS_FIELDS)
+        if not pr:
+            fail("The current branch has no pull request; open one with gitx pr open.")
+        if args.watch:
+            checks = watch_checks(pr["number"])
+            pr = current_pr(STATUS_FIELDS) or pr
+        else:
+            checks = pr_checks(pr["number"])
+    except GhError as e:
+        fail(str(e))
+    except KeyboardInterrupt:
+        fail("Stopped waiting.")
+
+    pretty = is_pretty()
+    print(paint(f"#{pr['number']} {pr['title']}", "bold" if pretty else None), flush=True)
+    facts = [("branch", f"{pr['headRefName']} -> {pr['baseRefName']}"),
+             ("state", pr["state"].lower() + (" (draft)" if pr.get("isDraft") else ""))]
+    if pr["state"] == "OPEN":
+        facts += [("merge", {"MERGEABLE": "no conflicts", "CONFLICTING": "conflicts with the base branch"}.get(
+                      pr.get("mergeable"), "not known yet (GitHub is checking)")),
+                  ("review", REVIEWS.get(pr.get("reviewDecision"), "none required"))]
+    facts += [("url", pr["url"]), ("checks", checks_cell([c["bucket"] for c in checks])[0])]
+    for label, value in facts:
+        print(f"{label + ':':<8} {value}", flush=True)
+    rows = [["  " + c["bucket"], " / ".join(x for x in (c.get("workflow"), c["name"]) if x), c.get("link") or ""]
+            for c in checks]
+    for row, c in zip(rows, checks):
+        row[0] = (row[0], BUCKET_COLORS.get(c["bucket"]))
+    for line in table(rows, pretty=pretty):
+        print(line, flush=True)
+    return 1 if args.watch and any(c["bucket"] in ("fail", "cancel") for c in checks) else 0
+
+
 # ============================================================================
 # gitx release
 # ============================================================================
@@ -998,10 +1180,10 @@ def build_parser():
     project_help = ("<project> is a project name (see homerepo find), such as dotfiles; default: the\n"
                     "current folder.")
     pr = sub.add_parser("pr", allow_abbrev=False, formatter_class=raw,
-        help="open GitHub pull requests (needs gh)",
+        help="open, list and follow GitHub pull requests (needs gh)",
         description="GitHub pull requests, through the GitHub CLI (gh).")
     pr.set_defaults(func=lambda args: pr.print_help() or 0)
-    pr_sub = pr.add_subparsers(dest="pr_command", metavar="{open}")
+    pr_sub = pr.add_subparsers(dest="pr_command", metavar="{open,list,status}")
 
     pr_open = pr_sub.add_parser("open", allow_abbrev=False, formatter_class=raw,
         help="push the current branch and open its pull request",
@@ -1026,6 +1208,25 @@ def build_parser():
                          help="remote to push to (default: the one the branch follows, else origin)")
     add_dry_run(pr_open)
     pr_open.set_defaults(func=cmd_pr_open)
+
+    pr_list = pr_sub.add_parser("list", allow_abbrev=False, formatter_class=raw,
+        help="list the open pull requests of a project, or of all",
+        description="Lists the open pull requests with their state and checks.\n\n" + project_help,
+        epilog="examples:\n  gitx pr list\n  gitx pr list dotfiles\n  gitx pr list --all")
+    which_repos = pr_list.add_mutually_exclusive_group()
+    which_repos.add_argument("project", nargs="?", help="project name to use instead of the current folder")
+    which_repos.add_argument("--all", action="store_true", help="every GitHub project of the HOMEREPO table")
+    add_plain(pr_list)
+    pr_list.set_defaults(func=cmd_pr_list)
+
+    pr_status = pr_sub.add_parser("status", allow_abbrev=False, formatter_class=raw,
+        help="show the current branch's pull request and its checks",
+        description="Shows the pull request of the current branch and its checks.\n\n" + project_help,
+        epilog="examples:\n  gitx pr status\n  gitx pr status --watch")
+    pr_status.add_argument("project", nargs="?", help="project name to use instead of the current folder")
+    pr_status.add_argument("--watch", action="store_true",
+                           help="wait until the checks finish; exit 1 if one failed")
+    pr_status.set_defaults(func=cmd_pr_status)
 
     release = sub.add_parser("release", allow_abbrev=False, formatter_class=raw,
         help="run the gps plugin's release (release.js) from the command line",

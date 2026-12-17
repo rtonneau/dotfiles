@@ -21,7 +21,7 @@ Personal config and tooling for several machines (Windows, Linux, Raspberry Pi).
 | PDF to markdown with Mistral OCR (figures, references, BibTeX) | `ocr` (`ocr transcribe`, `ocr trim`) | `docs/ocr.md`, header of `scripts/shared/mistral-ocr.py` |
 | Git branch cleanup | `gitx clean` | docstring of `scripts/managers/gitx.py` |
 | Quick commit and push | `gitx push` (alias `gpq`) | docstring of `scripts/managers/gitx.py` |
-| GitHub pull requests from the shell (through `gh`) | `gitx pr open` | docstring of `scripts/managers/gitx.py`; tests in `tests/managers/gitx-pr.test.js` |
+| GitHub pull requests from the shell (through `gh`) | `gitx pr open`, `gitx pr list`, `gitx pr status` | docstring of `scripts/managers/gitx.py`; tests in `tests/managers/gitx-pr.test.js` |
 | Run the gps plugin's release from the command line (installed `release.js`, flags passed through) | `gitx release` | docstring of `scripts/managers/gitx.py`; tests in `tests/managers/gitx-release.test.js` |
 
 Every Manager module starts with a docstring that says what each subcommand does and its options. Read it before running or changing the Manager.

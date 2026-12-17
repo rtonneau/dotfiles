@@ -284,3 +284,129 @@ test("open --dry-run prints the plan and changes nothing", () => {
     "[dry-run] gh pr create --fill --base main",
   ]);
 });
+
+// ---- list ----
+const PR = { number: 7, title: "feat: x", headRefName: "feat/x", isDraft: false, reviewDecision: "", url: URL_7,
+  statusCheckRollup: [
+    { __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: "SUCCESS" },
+    { __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: "FAILURE" },
+    { __typename: "CheckRun", name: "lint", status: "IN_PROGRESS", conclusion: "" },
+    { __typename: "StatusContext", context: "ci/old", state: "SUCCESS" },
+    { __typename: "CheckRun", name: "docs", status: "COMPLETED", conclusion: "SKIPPED" },
+  ] };
+
+test("list prints one tab-separated line per open PR", () => {
+  const draft = { ...PR, number: 8, isDraft: true, statusCheckRollup: [] };
+  const approved = { ...PR, number: 9, reviewDecision: "APPROVED", statusCheckRollup: [{ state: "PENDING" }] };
+  const r = run(sandbox({ "pr list": { out: [PR, draft, approved] } }), ["list"]);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(r.stdout.trim().split(/\r?\n/), [
+    `#7\tfeat: x\tfeat/x\topen\t1 failed, 1 pending, 2 passed\t${URL_7}`,
+    `#8\tfeat: x\tfeat/x\tdraft\tno checks\t${URL_7}`,
+    `#9\tfeat: x\tfeat/x\tapproved\t1 pending\t${URL_7}`,
+  ]);
+});
+
+test("list has a header in a terminal, not with --plain", () => {
+  const sb = sandbox({ "pr list": { out: [PR] } });
+  const env = { MANAGER_ASSUME_TTY: "1" };
+  assert.match(run(sb, ["list"], { env }).stdout, /^PR +TITLE +BRANCH +STATE +CHECKS +URL/);
+  assert.match(run(sb, ["list", "--plain"], { env }).stdout, /^#7\t/);
+});
+
+test("list says when there is no open PR, and relays a gh error", () => {
+  const sb = sandbox({ "pr list": { out: [] } });
+  let r = run(sb, ["list"]);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(r.stdout, "");
+  assert.match(r.out, /No open pull request/);
+  answer(sb, { "pr list": { err: "boom", code: 1 } });
+  r = run(sb, ["list"]);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /boom/);
+});
+
+// A HOMEREPO store whose table lists folders with the given origin remotes ("" = none).
+function withStore(sb, remotes) {
+  const dev = path.join(sb.root, "dev"), store = path.join(sb.root, "AGENTS.md");
+  const rows = Object.entries(remotes).map(([name, url]) => {
+    const dir = path.join(dev, name);
+    fs.mkdirSync(dir, { recursive: true });
+    git(sb, dir, "init", "-q");
+    if (url) git(sb, dir, "remote", "add", "origin", url);
+    return `| \`${dir.replace(/\\/g, "/")}\` | x | x | |`;
+  });
+  rows.push(`| \`${dev.replace(/\\/g, "/")}/gone\` | x | x | |`);
+  fs.writeFileSync(store, ["| Path | What it is | Instructions | GitHub |", "| --- | --- | --- | --- |", ...rows, ""].join("\n"));
+  return { PROJ_STORE: store, DEV_DIR: dev, PROJ_HOME: sb.root, PROJ_CACHE_DIR: path.join(sb.root, "cache"),
+    PROJ_CONFIG: path.join(sb.root, "none.json"), DOTFILES_PRIVATE: path.join(sb.root, "no-overlay") };
+}
+
+test("list --all covers each GitHub repo once and skips a failing project with exit 1", () => {
+  const sb = sandbox({ "pr list": { out: [PR] }, "beta: pr list": { err: "boom", code: 1 } });
+  const env = withStore(sb, { gamma: "git@github.com:o/gamma.git", alpha: "https://github.com/o/alpha",
+    "alpha-copy": "https://github.com/O/alpha.git", beta: "https://github.com/o/beta",
+    local: "", lab: "https://gitlab.com/o/lab.git" });
+  const r = run(sb, ["list", "--all"], { env });
+  assert.equal(r.status, 1, r.out);
+  assert.deepEqual(r.stdout.trim().split(/\r?\n/).map((l) => l.split("\t")[0]), ["alpha", "gamma"]);
+  assert.match(r.out, /beta: boom/);
+  assert.deepEqual(ghCalls(sb, "pr list").map((c) => c.dir).sort(), ["alpha", "beta", "gamma"]);
+});
+
+test("list refuses --all with a project", () => {
+  assert.equal(run(sandbox(), ["list", "dotfiles", "--all"]).status, 2);
+});
+
+// ---- status ----
+const VIEW = { number: 7, title: "feat: x", url: URL_7, state: "OPEN", isDraft: true, mergeable: "CONFLICTING",
+  reviewDecision: "CHANGES_REQUESTED", headRefName: "feat/x", baseRefName: "main" };
+const check = (name, bucket) => ({ name, bucket, workflow: "ci", link: "https://ci/" + name });
+const FAST = { env: { GITX_POLL_SECONDS: "0" } };
+
+test("status shows the PR and every check, and exits 0 with a failed one", () => {
+  const r = run(sandbox({ "pr view": { out: VIEW },
+    "pr checks": { out: [check("tests", "pass"), check("tests", "fail"), check("lint", "pending")] } }), ["status"]);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(r.stdout.trimEnd().split(/\r?\n/), [
+    "#7 feat: x",
+    "branch:  feat/x -> main",
+    "state:   open (draft)",
+    "merge:   conflicts with the base branch",
+    "review:  changes requested",
+    `url:     ${URL_7}`,
+    "checks:  1 failed, 1 pending, 1 passed",
+    "  pass\tci / tests\thttps://ci/tests",
+    "  fail\tci / tests\thttps://ci/tests",
+    "  pending\tci / lint\thttps://ci/lint",
+  ]);
+});
+
+test("status without a PR exits 1", () => {
+  const r = run(sandbox(), ["status"]);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /no pull request/);
+});
+
+test("status --watch waits for pending checks; exit 0 when all pass, 1 when one fails", () => {
+  for (const [last, status] of [["pass", 0], ["fail", 1], ["cancel", 1]]) {
+    const sb = sandbox({ "pr view": { out: VIEW }, "pr checks": [
+      { err: "no checks reported on the 'feat/x' branch", code: 1 }, { err: "network", code: 1 },
+      { out: [check("tests", "pending")] }, { out: [check("tests", last)] }] });
+    const r = run(sb, ["status", "--watch"], FAST);
+    assert.equal(r.status, status, r.out);
+    assert.match(r.stdout, /Waiting for 1 check/);
+    assert.equal(ghCalls(sb, "pr checks").length, 4);
+  }
+});
+
+test("status --watch ends when the PR has no checks or gh keeps failing", () => {
+  const sb = sandbox({ "pr view": { out: VIEW }, "pr checks": { err: "no checks reported", code: 1 } });
+  let r = run(sb, ["status", "--watch"], FAST);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.stdout, /checks: +no checks/);
+  answer(sb, { "pr view": { out: VIEW }, "pr checks": { err: "boom", code: 1 } });
+  r = run(sb, ["status", "--watch"], FAST);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /boom/);
+});
